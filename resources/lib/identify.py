@@ -1,0 +1,258 @@
+# -*- coding: utf-8 -*-
+"""Identify a video the library did not recognise: find the movie or TV show (IMDb, or TMDb with an API key; TV shows
+also on TheTVDB with an API key) or take an IMDb / TMDb / TheTVDB id or link, write an .nfo with its link next to the video and scan that folder. Kodi's scrapers take
+the link in the .nfo instead of guessing from the name."""
+import json
+import re
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
+
+import xbmcgui
+import xbmcvfs
+
+from common import L, NAME, as_folder, basename, join, log, parent, setting, write_bytes
+import library
+
+TIMEOUT = 20
+USER_AGENT = 'myKodi (Kodi)'
+IMDB_ID = re.compile(r'\b(tt\d{6,10})\b', re.IGNORECASE)
+TMDB_LINK = re.compile(r'themoviedb\.org/(movie|tv)/(\d+)', re.IGNORECASE)
+TVDB_LINK = re.compile(r'thetvdb\.com/(?:\?tab=series&id=|.*?[?&]id=|dereferrer/series/|series/)(\d+)\b', re.IGNORECASE)
+TVDB_SLUG = re.compile(r'thetvdb\.com/series/([\w-]+)', re.IGNORECASE)
+TVDB_SHORT = re.compile(r'^\s*tvdb\s*[:/ ]\s*(\d+)\s*$', re.IGNORECASE)
+TMDB_SHORT = re.compile(r'^\s*tmdb\s*[:/ ]\s*(movie|tv)?\s*[:/ ]?\s*(\d+)\s*$', re.IGNORECASE)
+SEASON_FOLDER = re.compile(r'^(season|temporada|series|staffel|saison|s)[\s._-]*\d+$|^specials$', re.IGNORECASE)
+EPISODE = re.compile(r'[Ss]\d{1,2}[ ._-]*[Ee]\d{1,3}|\b\d{1,2}x\d{2,3}\b')
+# where a release name stops being the title
+NOISE_ONLY = re.compile(r'\b(2160p|1080p|720p|480p|4k|uhd|hdr|bluray|blu-ray|brrip|bdrip|'
+                   r'web-?dl|webrip|hdtv|dvdrip|remux|x264|x265|h\.?264|h\.?265|hevc|xvid|proper|repack|extended|'
+                   r'unrated|multi|dual)\b', re.IGNORECASE)
+
+
+def _get(url):
+    request = Request(url, headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'})
+    with urlopen(request, timeout=TIMEOUT) as response:
+        return json.loads(response.read().decode('utf-8'))
+
+
+def guess(item):
+    """A title and year from the file or folder name: "The.Matrix.1999.1080p.mkv" -> ("The Matrix", "1999")."""
+    name = basename(item['path'])  # a disc: its folder
+    if not item.get('disc') and '.' in name:
+        name = name.rsplit('.', 1)[0]
+    if EPISODE.search(name):  # an episode: the show is the folder (above "Season 1")
+        folder = item['folder']
+        if SEASON_FOLDER.match(basename(folder)):
+            folder = parent(folder)
+        show = basename(folder)
+        name = show if show else EPISODE.split(name)[0]
+    # the year in brackets, else the last one ("Blade Runner 2049 (2017)", "2001 A Space Odyssey 1968"), never the
+    # first word
+    years = [y for y in re.finditer(r'[\[(]?\b(19\d\d|20\d\d)\b[\])]?', name) if y.start() > 0]
+    bracketed = [y for y in years if y.group(0)[0] in '[(']
+    year = (bracketed or years or [None])[-1]
+    end = year.start() if year else len(name)
+    noise = NOISE_ONLY.search(name, 1)
+    if noise and noise.start() < end:
+        end = noise.start()
+    title = re.sub(r'[._]+', ' ', name[:end]).strip(' -[]()')
+    return title or name, year.group(1) if year else ''
+
+
+def parse_id(text):
+    """('imdb', 'tt0133093', None) / ('tmdb', '603', 'movie') / ('tvdb', '81189', 'tv') / ('tvdb-slug', 'breaking-bad',
+    'tv') from an id or a link; None when it is a title."""
+    found = TVDB_LINK.search(text) or TVDB_SHORT.match(text)
+    if found:
+        return 'tvdb', found.group(1), 'tv'
+    found = TVDB_SLUG.search(text)
+    if found:
+        return 'tvdb-slug', found.group(1).lower(), 'tv'
+    found = TMDB_LINK.search(text)
+    if found:
+        return 'tmdb', found.group(2), found.group(1).lower()
+    found = TMDB_SHORT.match(text)
+    if found:
+        return 'tmdb', found.group(2), (found.group(1) or '').lower() or None
+    found = IMDB_ID.search(text)
+    if found:
+        return 'imdb', found.group(1).lower(), None
+    return None
+
+
+def search_imdb(title):
+    """[(kind, id, label)] from IMDb's search suggestions (no key needed)."""
+    query = title.strip().lower()
+    data = _get('https://v3.sg.media-imdb.com/suggestion/{0}/{1}.json'.format(quote(query[0]), quote(query)))
+    found = []
+    for entry in data.get('d', []):
+        kind = {'movie': 'movie', 'tvMovie': 'movie', 'video': 'movie', 'short': 'movie',
+                'tvSeries': 'tv', 'tvMiniSeries': 'tv'}.get(entry.get('qid'))
+        if not kind or not str(entry.get('id', '')).startswith('tt'):
+            continue
+        label = '{0} ({1})  [COLOR grey]{2} - IMDb - {3}[/COLOR]'.format(entry.get('l'), entry.get('y') or '?',
+                                                                         L(30164) if kind == 'movie' else L(30165),
+                                                                         entry.get('s') or entry['id'])
+        found.append((kind, entry['id'], label, str(entry.get('y') or ''), 'imdb'))
+    return found
+
+
+def search_tmdb(title, key):
+    """[(kind, id, label)] from TMDb (needs the API key of the settings)."""
+    params = {'api_key': key, 'query': title, 'include_adult': 'false'}
+    data = _get('https://api.themoviedb.org/3/search/multi?' + urlencode(params))
+    found = []
+    for entry in data.get('results', []):
+        kind = entry.get('media_type')
+        if kind not in ('movie', 'tv'):
+            continue
+        name = entry.get('title') or entry.get('name')
+        when = (entry.get('release_date') or entry.get('first_air_date') or '')[:4]
+        label = '{0} ({1})  [COLOR grey]{2} - TMDb {3}[/COLOR]'.format(name, when or '?',
+                                                                        L(30164) if kind == 'movie' else L(30165),
+                                                                        entry['id'])
+        found.append((kind, str(entry['id']), label, when, 'tmdb'))
+    return found
+
+
+class TvdbError(Exception):
+    pass
+
+
+def _tvdb_token(key, pin):
+    """Log in to TheTVDB v4 API (the key of the settings, and the subscriber PIN when the key needs one)."""
+    body = {'apikey': key}
+    if pin:
+        body['pin'] = pin
+    request = Request('https://api4.thetvdb.com/v4/login', data=json.dumps(body).encode('utf-8'), method='POST',
+                      headers={'User-Agent': USER_AGENT, 'Accept': 'application/json', 'Content-Type': 'application/json'})
+    try:
+        with urlopen(request, timeout=TIMEOUT) as response:
+            token = json.loads(response.read().decode('utf-8')).get('data', {}).get('token')
+    except HTTPError as error:
+        raise TvdbError('login refused (HTTP {0})'.format(error.code))
+    if not token:
+        raise TvdbError('no token')
+    return token
+
+
+def _tvdb_get(token, path):
+    request = Request('https://api4.thetvdb.com/v4' + path,
+                      headers={'User-Agent': USER_AGENT, 'Accept': 'application/json', 'Authorization': 'Bearer ' + token})
+    with urlopen(request, timeout=TIMEOUT) as response:
+        return json.loads(response.read().decode('utf-8')).get('data')
+
+
+def search_tvdb(title, key, pin):
+    """[(kind, id, label, year, source)] of the TV shows on TheTVDB."""
+    data = _tvdb_get(_tvdb_token(key, pin), '/search?' + urlencode({'query': title, 'type': 'series'})) or []
+    found = []
+    for entry in data:
+        ident = str(entry.get('tvdb_id') or '').strip()
+        if not ident.isdigit():
+            continue
+        when = str(entry.get('year') or '')[:4]
+        label = '{0} ({1})  [COLOR grey]{2} - TheTVDB {3}[/COLOR]'.format(entry.get('name'), when or '?', L(30165), ident)
+        found.append(('tv', ident, label, when, 'tvdb'))
+    return found
+
+
+def tvdb_slug_id(slug, key, pin):
+    """The number of a TheTVDB show from the name in its link (thetvdb.com/series/breaking-bad -> 81189)."""
+    data = _tvdb_get(_tvdb_token(key, pin), '/series/slug/' + quote(slug)) or {}
+    return str(data.get('id') or '') or None
+
+
+def _nfo_target(item, kind):
+    """Where the .nfo goes and the folder to scan: next to a movie (movie.nfo for a disc), tvshow.nfo in the show
+    folder (above a "Season 1" folder)."""
+    if kind == 'tv':
+        show = item['folder']
+        if SEASON_FOLDER.match(basename(show)):
+            show = parent(show)
+        show = as_folder(show)
+        return join(show, 'tvshow.nfo'), show
+    if item.get('disc'):
+        return join(item['folder'], 'movie.nfo'), as_folder(item['folder'])
+    path = item['path']
+    base = path.rsplit('.', 1)[0] if '.' in basename(path) else path
+    return base + '.nfo', as_folder(item['folder'])
+
+
+def identify(item):
+    """Ask, write the .nfo and scan the folder; True when something was written."""
+    dialog = xbmcgui.Dialog()
+    title, year = guess(item)
+    text = dialog.input(L(30160), '{0} {1}'.format(title, year).strip())
+    if not text or not text.strip():
+        return False
+    text = text.strip()
+    choice = parse_id(text)
+    if choice:
+        source, ident, kind = choice
+        if kind is None:  # an IMDb id or a bare TMDb number: movie or TV show?
+            pick = dialog.select(L(30163), [L(30164), L(30165)])
+            if pick < 0:
+                return False
+            kind = 'movie' if pick == 0 else 'tv'
+    else:
+        key = setting('tmdb_key').strip()
+        tvdb_key, tvdb_pin = setting('tvdb_key').strip(), setting('tvdb_pin').strip()
+        # only a year at the end is a year: "Blade Runner 2049 2017", "1917 2019", "2012"
+        found_year = re.search(r'\s[(]?(19\d\d|20\d\d)[)]?$', text)
+        words = text[:found_year.start()].strip() if found_year else text
+        try:
+            results = search_tmdb(words, key) if key else search_imdb(words)
+        except (HTTPError, URLError, OSError, ValueError) as exc:
+            log('identify: search failed: {0!r}'.format(exc))
+            dialog.ok(NAME, L(30161))
+            return False
+        if tvdb_key:  # the TV shows of TheTVDB after the others; a failure there does not lose the rest
+            try:
+                results += search_tvdb(words, tvdb_key, tvdb_pin)
+            except (TvdbError, HTTPError, URLError, OSError, ValueError) as exc:
+                log('identify: TheTVDB search failed: {0!r}'.format(exc))
+                if not results:
+                    dialog.ok(NAME, L(30174) if isinstance(exc, TvdbError) else L(30161))
+                    return False
+        if found_year:  # the same year first
+            results.sort(key=lambda r: r[3] != found_year.group(1))
+        if not results:
+            dialog.ok(NAME, L(30162).format(text))
+            return False
+        pick = dialog.select(L(30166).format(text), [r[2] for r in results])
+        if pick < 0:
+            return False
+        kind, ident, _label, _year, source = results[pick]
+
+    if source == 'tvdb-slug':
+        # a name link: the number when there is a key (both TV scrapers take it); the TheTVDB scraper takes the name too
+        tvdb_key = setting('tvdb_key').strip()
+        number = None
+        if tvdb_key:
+            try:
+                number = tvdb_slug_id(ident, tvdb_key, setting('tvdb_pin').strip())
+            except (TvdbError, HTTPError, URLError, OSError, ValueError) as exc:
+                log('identify: TheTVDB name {0} not found: {1!r}'.format(ident, exc))
+        if number:
+            source, ident = 'tvdb', number
+    if source == 'imdb':
+        link = 'https://www.imdb.com/title/{0}/'.format(ident)
+    elif source == 'tvdb':
+        link = 'https://thetvdb.com/?tab=series&id={0}'.format(ident)
+    elif source == 'tvdb-slug':
+        link = 'https://thetvdb.com/series/{0}'.format(ident)
+    else:
+        link = 'https://www.themoviedb.org/{0}/{1}'.format(kind, ident)
+    nfo, folder = _nfo_target(item, kind)
+    if xbmcvfs.exists(nfo) and not dialog.yesno(NAME, L(30167).format(nfo)):
+        return False
+    if not write_bytes(nfo, (link + '\n').encode('utf-8')):
+        dialog.ok(NAME, L(30168).format(nfo))
+        return False
+    log('identify: {0} -> {1}'.format(nfo, link))
+    if kind == 'tv' and not EPISODE.search(basename(item['path'])):
+        dialog.ok(NAME, L(30169))
+    library.scan(folder)
+    return True

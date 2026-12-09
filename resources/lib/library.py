@@ -1,0 +1,227 @@
+# -*- coding: utf-8 -*-
+"""Video library: videos in the sources that the library does not have, duplicate movies, scan and clean."""
+import re
+import time
+from urllib.parse import unquote
+
+import xbmcgui
+import xbmcvfs
+
+from common import (L, NAME, RpcError, as_folder, basename, join, load_json, log, parent, rpc, save_json,
+                    setting_int)
+
+VIDEO_EXT = {'.mkv', '.mp4', '.m4v', '.avi', '.mov', '.wmv', '.mpg', '.mpeg', '.ts', '.m2ts', '.mts', '.iso',
+             '.vob', '.divx', '.xvid', '.flv', '.webm', '.ogm', '.ogv', '.3gp', '.rmvb', '.rm', '.asf', '.strm',
+             '.img', '.dvr-ms', '.wtv'}
+# Bonus material is never a library video: samples, trailers, extras, specials, theme videos... (folders and file
+# names, including the "-trailer" / "-behindthescenes" suffixes and folders such as "Extras (Disc 2)")
+EXTRA_WORDS = r'(sample|samples|extra|extras|featurette|featurettes|trailer|trailers|teaser|behind ?the ?scenes|' \
+              r'deleted ?scenes?|interviews?|bonus|making ?of|bloopers?|outtakes?|specials?|themes?|backdrops?)'
+# the word alone, or followed by "(...)", "[...]" or a disc/part number: "Trailer Park Boys" is not an extras folder;
+# "Season 0" / "Season 00" hold the specials too
+EXTRA_FOLDER = re.compile(r'^(' + EXTRA_WORDS + r'(\s*[(\[].*|[\s._-]*((disc|disk|cd|part)[\s._-]*)?\d*)|'
+                          r'season[\s._-]*0+)$', re.IGNORECASE)
+SYSTEM_FOLDERS = {'@eadir', '#recycle', '$recycle.bin', '.trash', '.trashes', 'system volume information',
+                  'lost+found', '.actors', 'certificate', 'aacs', 'bdmv', 'video_ts', 'audio_ts'}
+# theme.mp4 / backdrop.mkv (theme videos of Emby, Jellyfin and Kodi skins) are not library videos either
+EXTRA_NAME = re.compile(r'(^|[\W_])(sample|trailer|featurette|teaser)([\W_]|$)|^(theme|backdrop)\d*$|-'
+                        + EXTRA_WORDS.replace(' ?', '') + r'$', re.IGNORECASE)
+CACHE = 'unrecognised.json'
+IGNORED = 'ignored.json'
+CHOSEN = 'unrecognised_sources.json'
+
+
+def norm(path):
+    return path.replace('\\', '/').rstrip('/').lower()
+
+
+def _split_stack(path):
+    if not path.startswith('stack://'):
+        return [path]
+    return [part.replace(',,', ',') for part in path[len('stack://'):].split(' , ')]
+
+
+def _expand(path):
+    """The folders of a source (a multipath:// source has several)."""
+    if not path.startswith('multipath://'):
+        return [path]
+    return [unquote(part) for part in path[len('multipath://'):].strip('/').split('/') if part]
+
+
+def video_sources():
+    """[(label, folder)] of the video sources that are folders (not add-ons or other virtual places)."""
+    result = rpc('Files.GetSources', {'media': 'video'}) or {}
+    sources = []
+    for source in result.get('sources', []):
+        for path in _expand(source.get('file', '')):
+            if path and not path.startswith(('plugin://', 'addons://', 'videodb://', 'library://', 'upnp://',
+                                             'rss://', 'sources://')):
+                sources.append((source.get('label') or path, as_folder(path)))
+    return sources
+
+
+def library_files():
+    """Normalised paths of every movie, episode and music video file in the library."""
+    files = set()
+    for method, key in (('VideoLibrary.GetMovies', 'movies'), ('VideoLibrary.GetEpisodes', 'episodes'),
+                        ('VideoLibrary.GetMusicVideos', 'musicvideos')):
+        result = rpc(method, {'properties': ['file']}) or {}
+        for item in result.get(key, []):
+            for path in _split_stack(item.get('file') or ''):
+                if path:
+                    files.add(norm(path))
+    return files
+
+
+def _choose_sources():
+    sources = video_sources()
+    if not sources:
+        xbmcgui.Dialog().ok(NAME, L(30035))
+        return None
+    previous = set(load_json(CHOSEN, []))
+    labels = ['{0}  [COLOR grey]{1}[/COLOR]'.format(label, path) for label, path in sources]
+    preselect = [i for i, (_l, path) in enumerate(sources) if path in previous] if previous else list(range(len(sources)))
+    chosen = xbmcgui.Dialog().multiselect(L(30025), labels, preselect=preselect)
+    if not chosen:
+        return None
+    save_json(CHOSEN, [sources[i][1] for i in chosen])
+    return [sources[i] for i in chosen]
+
+
+def find_unrecognised():
+    """Ask which sources to check, walk them and keep the videos the library does not have; False if cancelled."""
+    chosen = _choose_sources()
+    if not chosen:
+        return False
+    min_size = setting_int('min_size_mb') * 1024 * 1024
+    ignored = {norm(p) for p in load_json(IGNORED, [])}
+    progress = xbmcgui.DialogProgress()
+    progress.create(NAME, L(30027))
+    try:
+        known = library_files()
+        known_dirs = set()  # every folder that holds a library file (discs: the library has .../BDMV/index.bdmv)
+        for path in known:
+            while '/' in path:
+                path = path.rsplit('/', 1)[0]
+                if path in known_dirs:
+                    break
+                known_dirs.add(path)
+        found, checked = [], 0
+        for number, (label, root) in enumerate(chosen):
+            folders = [root]
+            while folders:
+                if progress.iscanceled():
+                    return False
+                folder = folders.pop()
+                progress.update(int(100 * number / len(chosen)), L(30028).format(label, checked))
+                try:
+                    dirs, files = xbmcvfs.listdir(folder)
+                except Exception as exc:  # unreadable folder: carry on with the rest
+                    log('cannot list {0}: {1!r}'.format(folder, exc))
+                    continue
+                lower = {d.lower() for d in dirs}
+                if 'bdmv' in lower or 'video_ts' in lower:  # a BluRay / DVD folder counts as one video
+                    checked += 1
+                    if norm(folder) not in known_dirs and norm(folder) not in ignored:
+                        found.append({'path': as_folder(folder), 'name': basename(folder), 'folder': folder,
+                                      'source': label, 'disc': True})
+                for name in sorted(dirs, reverse=True):
+                    low = name.lower()
+                    if low.startswith('.') or low in SYSTEM_FOLDERS or EXTRA_FOLDER.match(name):
+                        continue
+                    folders.append(as_folder(join(folder, name)))
+                for name in sorted(files):
+                    dot = name.rfind('.')
+                    if dot < 0 or name[dot:].lower() not in VIDEO_EXT:
+                        continue
+                    if EXTRA_NAME.search(name[:dot]):
+                        continue
+                    path = join(folder, name)
+                    checked += 1
+                    key = norm(path)
+                    if key in known or key in ignored:
+                        continue
+                    if min_size and xbmcvfs.Stat(path).st_size() < min_size:
+                        continue
+                    found.append({'path': path, 'name': name, 'folder': folder, 'source': label})
+        save_json(CACHE, {'checked_at': int(time.time()), 'checked': checked, 'items': found})
+        return True
+    finally:
+        progress.close()
+
+
+def is_extra(path):
+    """Bonus material: in an extras folder (at any depth) or named as such."""
+    parts = path.replace('\\', '/').rstrip('/').split('/')
+    name = parts[-1]
+    dot = name.rfind('.')
+    return any(EXTRA_FOLDER.match(part) for part in parts[:-1]) or bool(EXTRA_NAME.search(name[:dot] if dot > 0 else name))
+
+
+def unrecognised():
+    """The last check: {'checked_at', 'checked', 'items'} or None (extras left out, also from older checks)."""
+    cache = load_json(CACHE, None)
+    if cache:
+        cache['items'] = [item for item in cache['items'] if item.get('disc') or not is_extra(item['path'])]
+    return cache
+
+
+def ignore(path):
+    ignored = load_json(IGNORED, [])
+    if path not in ignored:
+        ignored.append(path)
+        save_json(IGNORED, ignored)
+    cache = load_json(CACHE, None)
+    if cache:
+        cache['items'] = [item for item in cache['items'] if item['path'] != path]
+        save_json(CACHE, cache)
+
+
+def forget(path):
+    """Take a video off the last check (it was identified and is being added), without ignoring it."""
+    cache = load_json(CACHE, None)
+    if cache:
+        cache['items'] = [item for item in cache['items'] if item['path'] != path]
+        save_json(CACHE, cache)
+
+
+def clear_ignored():
+    save_json(IGNORED, [])
+
+
+def ignored_count():
+    return len(load_json(IGNORED, []))
+
+
+def duplicate_movies():
+    """[[movie, ...]] of movies that are in the library more than once (same id, or same title and year)."""
+    result = rpc('VideoLibrary.GetMovies', {'properties': ['title', 'year', 'imdbnumber', 'file']}) or {}
+    groups = {}
+    for movie in result.get('movies', []):
+        uid = (movie.get('imdbnumber') or '').strip()
+        key = ('id', uid) if uid else ('title', (movie.get('title') or movie.get('label') or '').lower(), movie.get('year'))
+        groups.setdefault(key, []).append(movie)
+    duplicates = [group for group in groups.values() if len(group) > 1]
+    duplicates.sort(key=lambda group: (group[0].get('title') or '').lower())
+    return duplicates
+
+
+def scan(directory=None):
+    params = {'showdialogs': True}
+    if directory:
+        params['directory'] = directory
+    try:
+        rpc('VideoLibrary.Scan', params)
+    except RpcError as exc:
+        xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
+
+
+def clean():
+    try:
+        rpc('VideoLibrary.Clean', {'showdialogs': True})
+    except RpcError as exc:
+        xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
+
+
+def folder_of(path):
+    return parent(path)

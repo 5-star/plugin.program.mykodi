@@ -1,0 +1,424 @@
+# Kodi Media Center language file
+# Addon Name: myKodi
+# Addon id: plugin.program.mykodi
+# Addon Provider: Luis Rodrigues
+msgid ""
+msgstr ""
+"Project-Id-Version: plugin.program.mykodi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en_GB\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "#30001"
+msgid "myKodi"
+msgstr "myKodi"
+
+msgctxt "#30002"
+msgid "Library"
+msgstr "Library"
+
+msgctxt "#30003"
+msgid "Clean-up"
+msgstr "Clean-up"
+
+msgctxt "#30004"
+msgid "Subtitle timing"
+msgstr "Subtitle timing"
+
+msgctxt "#30005"
+msgid "Settings between Kodis"
+msgstr "Settings between Kodis"
+
+msgctxt "#30006"
+msgid "Errors in Kodi's log"
+msgstr "Errors in Kodi's log"
+
+msgctxt "#30007"
+msgid "Settings"
+msgstr "Settings"
+
+msgctxt "#30020"
+msgid "Videos in the sources not in the library"
+msgstr "Videos in the sources not in the library"
+
+msgctxt "#30021"
+msgid "Duplicate movies"
+msgstr "Duplicate movies"
+
+msgctxt "#30022"
+msgid "Update the library"
+msgstr "Update the library"
+
+msgctxt "#30023"
+msgid "Clean the library"
+msgstr "Clean the library"
+
+msgctxt "#30024"
+msgid "Check again"
+msgstr "Check again"
+
+msgctxt "#30025"
+msgid "Sources to check"
+msgstr "Sources to check"
+
+msgctxt "#30027"
+msgid "Reading the library..."
+msgstr "Reading the library..."
+
+msgctxt "#30028"
+msgid "{0}: {1} videos checked"
+msgstr "{0}: {1} videos checked"
+
+msgctxt "#30029"
+msgid "Nothing found: every video is in the library"
+msgstr "Nothing found: every video is in the library"
+
+msgctxt "#30030"
+msgid "Add this folder to the library"
+msgstr "Add this folder to the library"
+
+msgctxt "#30031"
+msgid "Open the folder"
+msgstr "Open the folder"
+
+msgctxt "#30032"
+msgid "Ignore this video"
+msgstr "Ignore this video"
+
+msgctxt "#30033"
+msgid "Stop ignoring the {0} ignored videos"
+msgstr "Stop ignoring the {0} ignored videos"
+
+msgctxt "#30035"
+msgid "There are no video sources"
+msgstr "There are no video sources"
+
+msgctxt "#30036"
+msgid "last check {0}, {1} videos"
+msgstr "last check {0}, {1} videos"
+
+msgctxt "#30037"
+msgid "No duplicate movies"
+msgstr "No duplicate movies"
+
+msgctxt "#30040"
+msgid "Thumbnails"
+msgstr "Thumbnails"
+
+msgctxt "#30041"
+msgid "Downloaded add-on packages"
+msgstr "Downloaded add-on packages"
+
+msgctxt "#30042"
+msgid "Reading the thumbnails..."
+msgstr "Reading the thumbnails..."
+
+msgctxt "#30043"
+msgid "Thumbnail files no longer used: {0} ({1})"
+msgstr "Thumbnail files no longer used: {0} ({1})"
+
+msgctxt "#30044"
+msgid "Thumbnails missing from the disk: {0}"
+msgstr "Thumbnails missing from the disk: {0}"
+
+msgctxt "#30045"
+msgid "Thumbnails not shown for {0} days: {1} ({2})"
+msgstr "Thumbnails not shown for {0} days: {1} ({2})"
+
+msgctxt "#30046"
+msgid "Choose what to delete"
+msgstr "Choose what to delete"
+
+msgctxt "#30047"
+msgid "Deleting..."
+msgstr "Deleting..."
+
+msgctxt "#30048"
+msgid "Deleted: {0}[CR]Space freed: {1}"
+msgstr "Deleted: {0}[CR]Space freed: {1}"
+
+msgctxt "#30049"
+msgid "Nothing to clean"
+msgstr "Nothing to clean"
+
+msgctxt "#30050"
+msgid "Delete {0} add-on packages ({1})?[CR]Kodi keeps them to go back to an older version of an add-on."
+msgstr "Delete {0} add-on packages ({1})?[CR]Kodi keeps them to go back to an older version of an add-on."
+
+msgctxt "#30060"
+msgid "Choose the subtitle"
+msgstr "Choose the subtitle"
+
+msgctxt "#30061"
+msgid "Other subtitle file..."
+msgstr "Other subtitle file..."
+
+msgctxt "#30062"
+msgid "Move by some seconds"
+msgstr "Move by some seconds"
+
+msgctxt "#30063"
+msgid "Sync with what is being said now"
+msgstr "Sync with what is being said now"
+
+msgctxt "#30064"
+msgid "Restore the original"
+msgstr "Restore the original"
+
+msgctxt "#30065"
+msgid "Seconds to move (negative = earlier)"
+msgstr "Seconds to move (negative = earlier)"
+
+msgctxt "#30066"
+msgid "Which line was being said at {0}?"
+msgstr "Which line was being said at {0}?"
+
+msgctxt "#30067"
+msgid "Subtitles moved {0:+.2f} s"
+msgstr "Subtitles moved {0:+.2f} s"
+
+msgctxt "#30068"
+msgid "Subtitles synced with {0} points: {1:+.2f} s, speed {2:.4f}"
+msgstr "Subtitles synced with {0} points: {1:+.2f} s, speed {2:.4f}"
+
+msgctxt "#30069"
+msgid "No lines found in this subtitle"
+msgstr "No lines found in this subtitle"
+
+msgctxt "#30071"
+msgid "Original restored"
+msgstr "Original restored"
+
+msgctxt "#30072"
+msgid "Not a valid number"
+msgstr "Not a valid number"
+
+msgctxt "#30073"
+msgid "This subtitle was already synced at {0}. Use both points, to also correct the speed (subtitles that drift)?"
+msgstr "This subtitle was already synced at {0}. Use both points, to also correct the speed (subtitles that drift)?"
+
+msgctxt "#30074"
+msgid "Could not write the subtitle file"
+msgstr "Could not write the subtitle file"
+
+msgctxt "#30080"
+msgid "Send this Kodi's settings"
+msgstr "Send this Kodi's settings"
+
+msgctxt "#30081"
+msgid "Get the settings of another Kodi"
+msgstr "Get the settings of another Kodi"
+
+msgctxt "#30082"
+msgid "Sending... {0} of {1}"
+msgstr "Sending... {0} of {1}"
+
+msgctxt "#30083"
+msgid "Kodi settings (interface, playback, library...)"
+msgstr "Kodi settings (interface, playback, library...)"
+
+msgctxt "#30084"
+msgid "Favourites"
+msgstr "Favourites"
+
+msgctxt "#30085"
+msgid "Sources (videos, music, pictures)"
+msgstr "Sources (videos, music, pictures)"
+
+msgctxt "#30086"
+msgid "Keymaps"
+msgstr "Keymaps"
+
+msgctxt "#30087"
+msgid "Advanced settings"
+msgstr "Advanced settings"
+
+msgctxt "#30089"
+msgid "Network passwords (passwords.xml)"
+msgstr "Network passwords (passwords.xml)"
+
+msgctxt "#30090"
+msgid "Choose what to send"
+msgstr "Choose what to send"
+
+msgctxt "#30091"
+msgid "Choose the add-ons"
+msgstr "Choose the add-ons"
+
+msgctxt "#30092"
+msgid "Sent. On the other Kodi choose [B]Get the settings of another Kodi[/B] and type this code:[CR][CR][B]{0}[/B][CR][CR]It works once and expires in {1} minutes."
+msgstr "Sent. On the other Kodi choose [B]Get the settings of another Kodi[/B] and type this code:[CR][CR][B]{0}[/B][CR][CR]It works once and expires in {1} minutes."
+
+msgctxt "#30093"
+msgid "Receiving... {0} of {1}"
+msgstr "Receiving... {0} of {1}"
+
+msgctxt "#30094"
+msgid "Choose what to apply"
+msgstr "Choose what to apply"
+
+msgctxt "#30095"
+msgid "Applied: {0} Kodi settings, {1} files, {2} add-ons, data of {3} add-ons"
+msgstr "Applied: {0} Kodi settings, {1} files, {2} add-ons, data of {3} add-ons"
+
+msgctxt "#30096"
+msgid "Kodi has to restart for everything to take effect. Restart now?"
+msgstr "Kodi has to restart for everything to take effect. Restart now?"
+
+msgctxt "#30097"
+msgid "Code shown on the other Kodi"
+msgstr "Code shown on the other Kodi"
+
+msgctxt "#30098"
+msgid "Wrong code, already used or expired"
+msgstr "Wrong code, already used or expired"
+
+msgctxt "#30099"
+msgid "Not applied: {0}"
+msgstr "Not applied: {0}"
+
+msgctxt "#30110"
+msgid "No errors in the log"
+msgstr "No errors in the log"
+
+msgctxt "#30111"
+msgid "Errors in kodi.log: {0} different, {1} in all"
+msgstr "Errors in kodi.log: {0} different, {1} in all"
+
+msgctxt "#30112"
+msgid "{0} times"
+msgstr "{0} times"
+
+msgctxt "#30120"
+msgid "General"
+msgstr "General"
+
+msgctxt "#30122"
+msgid "Videos not in the library: skip files smaller than (MB)"
+msgstr "Videos not in the library: skip files smaller than (MB)"
+
+msgctxt "#30123"
+msgid "Thumbnails: old after (days, 0 = never)"
+msgstr "Thumbnails: old after (days, 0 = never)"
+
+msgctxt "#30132"
+msgid "Error:[CR]{0}"
+msgstr "Error:[CR]{0}"
+
+msgctxt "#30140"
+msgid "Add-ons (their files)"
+msgstr "Add-ons (their files)"
+
+msgctxt "#30141"
+msgid "Add-on data (settings, lists, databases)"
+msgstr "Add-on data (settings, lists, databases)"
+
+msgctxt "#30142"
+msgid "Could not reach the server. Check the internet connection and try again."
+msgstr "Could not reach the server. Check the internet connection and try again."
+
+msgctxt "#30143"
+msgid "Preparing the files..."
+msgstr "Preparing the files..."
+
+msgctxt "#30144"
+msgid "Too large to send: at most {0}"
+msgstr "Too large to send: at most {0}"
+
+msgctxt "#30145"
+msgid "Too many requests. Try again later."
+msgstr "Too many requests. Try again later."
+
+msgctxt "#30146"
+msgid "From {0} ({1})"
+msgstr "From {0} ({1})"
+
+msgctxt "#30147"
+msgid "Developed here, not replaced: {0}"
+msgstr "Developed here, not replaced: {0}"
+
+msgctxt "#30148"
+msgid "Applying..."
+msgstr "Applying..."
+
+msgctxt "#30150"
+msgid "add-on"
+msgstr "add-on"
+
+msgctxt "#30151"
+msgid "data"
+msgstr "data"
+
+msgctxt "#30152"
+msgid "This is not something sent by myKodi"
+msgstr "This is not something sent by myKodi"
+
+msgctxt "#30153"
+msgid "The server could not take the transfer (the service is missing or the upload was lost). Try again later."
+msgstr "The server could not take the transfer (the service is missing or the upload was lost). Try again later."
+
+msgctxt "#30160"
+msgid "Title (and year), or IMDb / TMDb / TheTVDB id or link"
+msgstr "Title (and year), or IMDb / TMDb / TheTVDB id or link"
+
+msgctxt "#30161"
+msgid "The search did not answer. Check the internet connection and try again."
+msgstr "The search did not answer. Check the internet connection and try again."
+
+msgctxt "#30162"
+msgid "Nothing found for \"{0}\""
+msgstr "Nothing found for \"{0}\""
+
+msgctxt "#30163"
+msgid "Movie or TV show?"
+msgstr "Movie or TV show?"
+
+msgctxt "#30164"
+msgid "Movie"
+msgstr "Movie"
+
+msgctxt "#30165"
+msgid "TV show"
+msgstr "TV show"
+
+msgctxt "#30166"
+msgid "Results for \"{0}\""
+msgstr "Results for \"{0}\""
+
+msgctxt "#30167"
+msgid "There is already an .nfo:[CR]{0}[CR]Replace it?"
+msgstr "There is already an .nfo:[CR]{0}[CR]Replace it?"
+
+msgctxt "#30168"
+msgid "Could not write[CR]{0}"
+msgstr "Could not write[CR]{0}"
+
+msgctxt "#30169"
+msgid "The show is identified. For the episodes to be found, their names need the season and episode, e.g. S01E02."
+msgstr "The show is identified. For the episodes to be found, their names need the season and episode, e.g. S01E02."
+
+msgctxt "#30170"
+msgid "Identify (IMDb / TMDb / TheTVDB)..."
+msgstr "Identify (IMDb / TMDb / TheTVDB)..."
+
+msgctxt "#30171"
+msgid "Play"
+msgstr "Play"
+
+msgctxt "#30172"
+msgid "TMDb API key (optional; without it the search uses IMDb)"
+msgstr "TMDb API key (optional; without it the search uses IMDb)"
+
+msgctxt "#30173"
+msgid "TheTVDB API key (optional; adds TheTVDB's TV shows to the search)"
+msgstr "TheTVDB API key (optional; adds TheTVDB's TV shows to the search)"
+
+msgctxt "#30174"
+msgid "TheTVDB refused the key (or it needs the subscriber PIN). Check them in the settings."
+msgstr "TheTVDB refused the key (or it needs the subscriber PIN). Check them in the settings."
+
+msgctxt "#30175"
+msgid "TheTVDB subscriber PIN (only for keys that need it)"
+msgstr "TheTVDB subscriber PIN (only for keys that need it)"
