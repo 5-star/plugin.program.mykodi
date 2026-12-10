@@ -2,8 +2,10 @@
 <settings>
   <category label="30120">
     <setting id="tmdb_key" type="text" label="30172" default="" option="hidden"/>
+    <setting id="tmdb_test" type="action" label="30183" action="RunPlugin(plugin://plugin.program.mykodi/?action=test_tmdb)" option="close"/>
     <setting id="tvdb_key" type="text" label="30173" default="" option="hidden"/>
     <setting id="tvdb_pin" type="text" label="30175" default="" option="hidden"/>
+    <setting id="tvdb_test" type="action" label="30184" action="RunPlugin(plugin://plugin.program.mykodi/?action=test_tvdb)" option="close"/>
     <setting id="min_size_mb" type="number" label="30122" default="0"/>
     <setting id="thumb_days" type="slider" label="30123" default="90" range="0,30,720" option="int"/>
   </category>

@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 import xbmcgui
 import xbmcvfs
 
-from common import L, NAME, as_folder, basename, join, log, parent, setting, write_bytes
+from common import L, NAME, RpcError, as_folder, basename, join, log, parent, rpc, setting, write_bytes
 import library
 
 TIMEOUT = 20
@@ -30,10 +30,22 @@ NOISE_ONLY = re.compile(r'\b(2160p|1080p|720p|480p|4k|uhd|hdr|bluray|blu-ray|brr
                    r'unrated|multi|dual)\b', re.IGNORECASE)
 
 
-def _get(url):
-    request = Request(url, headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'})
-    with urlopen(request, timeout=TIMEOUT) as response:
+def _get(url, headers=None):
+    head = {'User-Agent': USER_AGENT, 'Accept': 'application/json'}
+    head.update(headers or {})
+    with urlopen(Request(url, headers=head), timeout=TIMEOUT) as response:
         return json.loads(response.read().decode('utf-8'))
+
+
+def _tmdb(path, key, params=None):
+    """A TMDb API call with the key of the settings: the v3 API key, or the v4 read access token ("eyJ...")."""
+    params = dict(params or {})
+    headers = {}
+    if key.startswith('eyJ'):
+        headers['Authorization'] = 'Bearer ' + key
+    else:
+        params['api_key'] = key
+    return _get('https://api.themoviedb.org/3' + path + ('?' + urlencode(params) if params else ''), headers)
 
 
 def guess(item):
@@ -100,8 +112,7 @@ def search_imdb(title):
 
 def search_tmdb(title, key):
     """[(kind, id, label)] from TMDb (needs the API key of the settings)."""
-    params = {'api_key': key, 'query': title, 'include_adult': 'false'}
-    data = _get('https://api.themoviedb.org/3/search/multi?' + urlencode(params))
+    data = _tmdb('/search/multi', key, {'query': title, 'include_adult': 'false'})
     found = []
     for entry in data.get('results', []):
         kind = entry.get('media_type')
@@ -246,13 +257,83 @@ def identify(item):
     else:
         link = 'https://www.themoviedb.org/{0}/{1}'.format(kind, ident)
     nfo, folder = _nfo_target(item, kind)
-    if xbmcvfs.exists(nfo) and not dialog.yesno(NAME, L(30167).format(nfo)):
-        return False
+    if xbmcvfs.exists(nfo):
+        if not dialog.yesno(NAME, L(30167).format(nfo)):
+            return False
+        # the old one is kept next to it (Kodi does not read that name), then removed: writing the new one as a new
+        # file changes the folder's date, so the scanner looks at the folder again
+        if not xbmcvfs.exists(nfo + '.mykodi-orig'):
+            xbmcvfs.copy(nfo, nfo + '.mykodi-orig')
+        xbmcvfs.delete(nfo)
     if not write_bytes(nfo, (link + '\n').encode('utf-8')):
         dialog.ok(NAME, L(30168).format(nfo))
         return False
     log('identify: {0} -> {1}'.format(nfo, link))
-    if kind == 'tv' and not EPISODE.search(basename(item['path'])):
-        dialog.ok(NAME, L(30169))
+    if kind == 'tv':
+        _existing_show(folder, source, ident)
+        if not EPISODE.search(basename(item['path'])):
+            dialog.ok(NAME, L(30169))
     library.scan(folder)
     return True
+
+
+def _existing_show(folder, source, ident):
+    """A show already in the library does not read a new tvshow.nfo: refresh it when it was another show, and give it
+    the episode guide of the id, which is what finds its new episodes."""
+    try:
+        show = library.show_in_folder(folder)
+        if not show:
+            return
+        ids = show.get('uniqueid') or {}
+        if source not in library.GUIDE_IDS:  # a TheTVDB name link: the refresh reads it from the .nfo
+            rpc('VideoLibrary.RefreshTVShow', {'tvshowid': show['tvshowid'], 'ignorenfo': False})
+            guide = ''
+        elif str(ids.get(source) or '') != ident:  # it was taken for another show
+            rpc('VideoLibrary.RefreshTVShow', {'tvshowid': show['tvshowid'], 'ignorenfo': False})
+            guide = library.guide_of({source: ident})
+        else:  # the same show: all its ids, so either TV scraper finds it
+            guide = library.guide_of(ids)
+        if guide:
+            library.set_guide(show['tvshowid'], guide)
+        library.mark_changed(folder)
+    except (RpcError, OSError) as exc:
+        log('identify: show in {0} not updated: {1}'.format(folder, exc))
+
+
+# ------------------------------------------------------------------ settings: test the keys
+def test_tmdb():
+    """Settings > Test the TMDb key: one call that needs the key."""
+    key = setting('tmdb_key').strip()
+    if not key:
+        xbmcgui.Dialog().ok(NAME, L(30185))
+        return
+    try:
+        _tmdb('/configuration', key)
+    except HTTPError as error:
+        xbmcgui.Dialog().ok(NAME, L(30187) if error.code == 401 else L(30189).format('TMDb', 'HTTP {0}'.format(error.code)))
+        return
+    except (URLError, OSError, ValueError) as exc:
+        xbmcgui.Dialog().ok(NAME, L(30189).format('TMDb', getattr(exc, 'reason', exc)))
+        return
+    xbmcgui.Dialog().ok(NAME, L(30186))
+
+
+def test_tvdb():
+    """Settings > Test the TheTVDB key: log in with the key (and PIN) and run a search."""
+    key, pin = setting('tvdb_key').strip(), setting('tvdb_pin').strip()
+    if not key:
+        xbmcgui.Dialog().ok(NAME, L(30185))
+        return
+    try:
+        token = _tvdb_token(key, pin)
+        _tvdb_get(token, '/search?' + urlencode({'query': 'the office', 'type': 'series', 'limit': 1}))
+    except TvdbError:
+        xbmcgui.Dialog().ok(NAME, L(30174))
+        return
+    except HTTPError as error:
+        xbmcgui.Dialog().ok(NAME, L(30189).format('TheTVDB', 'HTTP {0}'.format(error.code)))
+        return
+    except (URLError, OSError, ValueError) as exc:
+        xbmcgui.Dialog().ok(NAME, L(30189).format('TheTVDB', getattr(exc, 'reason', exc)))
+        return
+    xbmcgui.Dialog().ok(NAME, L(30188))

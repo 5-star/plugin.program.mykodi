@@ -17,7 +17,13 @@ Maintenance tools for Kodi, in one add-on (*Add-ons → Program add-ons → myKo
   folder) and the folder is scanned: Kodi's scrapers use the link instead of guessing from the name.
 - **Duplicate movies**: movies that are in the library more than once (same id, or same title and year).
 - **Update / Clean the library**.
-- The lists open in Kodi's choice window: one line per video with the whole path, no pictures.
+- **TV shows without an episode guide**: shows added from an XML `tvshow.nfo` without `<episodeguide>` have no
+  guide in the library, so Kodi never finds their new episodes (and, having failed once, does not look at the folder
+  again until it changes). The chosen shows get a guide made of their TMDb / TheTVDB / IMDb ids (both TV scrapers
+  read it) and their folders are scanned again. Identify on an episode does the same for its show (and refreshes the
+  show when it had been taken for another one); the old `tvshow.nfo` is kept as `tvshow.nfo.mykodi-orig`.
+- The lists open in myKodi's own window: the whole width of the screen, no pictures, the name on the first line and
+  the whole path on the second.
 
 ## Clean-up
 - **Thumbnails**: cached thumbnail files no database entry uses, entries whose file is gone, and thumbnails not shown

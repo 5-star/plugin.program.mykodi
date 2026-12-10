@@ -422,3 +422,59 @@ msgstr "A TheTVDB recusou a chave (ou precisa do PIN de assinante). Verifique-os
 msgctxt "#30175"
 msgid "TheTVDB subscriber PIN (only for keys that need it)"
 msgstr "PIN de assinante da TheTVDB (só para chaves que o pedem)"
+
+msgctxt "#30176"
+msgid "TV shows without an episode guide: {0}"
+msgstr "Séries sem guia de episódios: {0}"
+
+msgctxt "#30177"
+msgid "Their new episodes are never found. Choose to give them the guide and look for the missing episodes."
+msgstr "Os episódios novos delas nunca são encontrados. Escolha para lhes dar o guia e procurar os episódios em falta."
+
+msgctxt "#30178"
+msgid "Every TV show has its episode guide"
+msgstr "Todas as séries têm o guia de episódios"
+
+msgctxt "#30179"
+msgid "Give the episode guide to {0} TV shows"
+msgstr "Dar o guia de episódios a {0} séries"
+
+msgctxt "#30180"
+msgid "Episode guide given to {0} TV shows. Their folders are being scanned for the missing episodes."
+msgstr "Guia de episódios dado a {0} séries. As pastas delas estão a ser procuradas para os episódios em falta."
+
+msgctxt "#30181"
+msgid "Without a TMDb / IMDb / TheTVDB id (use Identify on one of their episodes): {0}"
+msgstr "Sem id do TMDb / IMDb / TheTVDB (use Identificar num dos episódios): {0}"
+
+msgctxt "#30182"
+msgid "TV shows without an episode guide"
+msgstr "Séries sem guia de episódios"
+
+msgctxt "#30183"
+msgid "Test the TMDb key"
+msgstr "Testar a chave do TMDb"
+
+msgctxt "#30184"
+msgid "Test the TheTVDB key"
+msgstr "Testar a chave da TheTVDB"
+
+msgctxt "#30185"
+msgid "Type the key first"
+msgstr "Escreva primeiro a chave"
+
+msgctxt "#30186"
+msgid "The TMDb key works."
+msgstr "A chave do TMDb funciona."
+
+msgctxt "#30187"
+msgid "TMDb refused the key. Use the API key (v3) or the API read access token of your TMDb account."
+msgstr "O TMDb recusou a chave. Use a chave da API (v3) ou o token de leitura da API da sua conta do TMDb."
+
+msgctxt "#30188"
+msgid "The TheTVDB key works."
+msgstr "A chave da TheTVDB funciona."
+
+msgctxt "#30189"
+msgid "Could not reach {0}:[CR]{1}"
+msgstr "Não foi possível falar com o {0}:[CR]{1}"

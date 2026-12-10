@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The library lists in Kodi's choice window: plain lines with the whole path and no picture (a folder listing gets
-the skin's thumbnail box), and a menu with what can be done to the chosen video."""
+"""The library lists, in myKodi's own window (see listwindow): the whole width of the screen, no pictures, the name
+on the first line and the whole path on the second; a menu with what can be done to the chosen video."""
 import time
 
 import xbmc
@@ -8,16 +8,20 @@ import xbmcgui
 
 import identify
 import library
-from common import L, NAME
+from common import L, NAME, basename
+from listwindow import choose
 
 
 def _open(folder):
     xbmc.executebuiltin('ActivateWindow(Videos,"{0}",return)'.format(folder))
 
 
+def _grey(text):
+    return '[COLOR grey]{0}[/COLOR]'.format(text)
+
+
 def unrecognised():
     """Videos in the sources that are not in the library; the window comes back after each action."""
-    dialog = xbmcgui.Dialog()
     cache = library.unrecognised()
     if cache is None:
         if not library.find_unrecognised():
@@ -28,33 +32,44 @@ def unrecognised():
         cache = cache or {'items': [], 'checked_at': 0, 'checked': 0}
         items = cache['items']
         when = time.strftime('%Y-%m-%d %H:%M', time.localtime(cache.get('checked_at', 0)))
-        lines = [('rescan', '[B]{0}[/B]  [COLOR grey]{1}[/COLOR]'.format(L(30024), L(30036).format(when, cache.get('checked', 0))))]
+        rows = [('rescan', '[B]{0}[/B]'.format(L(30024)), L(30036).format(when, cache.get('checked', 0)))]
+        missing = _count_without_guide()
+        if missing:
+            rows.append(('guides', '[B]{0}[/B]'.format(L(30176).format(missing)), L(30177)))
         ignored = library.ignored_count()
         if ignored:
-            lines.append(('unignore', '[COLOR grey]{0}[/COLOR]'.format(L(30033).format(ignored))))
+            rows.append(('unignore', L(30033).format(ignored), ''))
         if not items:
-            lines.append(('none', '[COLOR grey]{0}[/COLOR]'.format(L(30029))))
-        lines += [(item, item['path'].rstrip('/\\') if item.get('disc') else item['path']) for item in items]
-        heading = '{0} ({1})'.format(L(30020), len(items))
-        choice = dialog.select(heading, [label for _w, label in lines], preselect=min(position, len(lines) - 1))
+            rows.append(('none', _grey(L(30029)), ''))
+        for item in items:
+            path = item['path'].rstrip('/\\') if item.get('disc') else item['path']
+            rows.append((item, basename(path), path))
+        choice = choose('{0} ({1})'.format(L(30020), len(items)), [(a, b) for _w, a, b in rows], position)
         if choice < 0:
             return
         position = choice
-        what = lines[choice][0]
-        if what == 'rescan':
+        what = rows[choice][0]
+        if what in ('rescan', 'unignore'):
+            if what == 'unignore':
+                library.clear_ignored()
             if library.find_unrecognised():
                 cache = library.unrecognised()
             continue
-        if what == 'unignore':
-            library.clear_ignored()
-            if library.find_unrecognised():
-                cache = library.unrecognised()
+        if what == 'guides':
+            guides()
             continue
         if what == 'none':
             continue
         if _video_menu(what):
             return
         cache = library.unrecognised()
+
+
+def _count_without_guide():
+    try:
+        return len(library.shows_without_guide())
+    except library.RpcError:
+        return 0
 
 
 def _video_menu(item):
@@ -83,23 +98,41 @@ def _video_menu(item):
     return False
 
 
-def duplicates():
+def guides():
+    """TV shows without an episode guide: give the chosen ones a guide made of their ids and scan their folders."""
     dialog = xbmcgui.Dialog()
+    pairs = sorted(library.shows_without_guide(), key=lambda p: (p[0].get('title') or '').lower())
+    if not pairs:
+        dialog.ok(NAME, L(30178))
+        return
+    usable = [p for p in pairs if p[1]]
+    without_ids = [p[0].get('title') or '?' for p in pairs if not p[1]]
+    labels = ['{0} ({1})  {2}'.format(show.get('title'), show.get('year') or '?', _grey(show.get('file') or '')) for show, _g in usable]
+    picked = dialog.multiselect(L(30179).format(len(usable)), labels, preselect=list(range(len(usable))))
+    if not picked:
+        return
+    done = library.fix_guides([usable[i] for i in picked])
+    message = L(30180).format(done)
+    if without_ids:
+        message += '[CR][CR]' + L(30181).format(', '.join(without_ids[:15]) + (' …' if len(without_ids) > 15 else ''))
+    dialog.ok(NAME, message)
+
+
+def duplicates():
     groups = library.duplicate_movies()
     if not groups:
-        dialog.ok(NAME, L(30037))
+        xbmcgui.Dialog().ok(NAME, L(30037))
         return
     movies = [movie for group in groups for movie in group]
-    lines = ['{0} ({1})  [COLOR grey]{2}[/COLOR]'.format(m.get('title') or m.get('label'), m.get('year') or '?',
-                                                         m.get('file')) for m in movies]
+    rows = [('{0} ({1})'.format(m.get('title') or m.get('label'), m.get('year') or '?'), m.get('file') or '') for m in movies]
     position = 0
     while True:
-        choice = dialog.select('{0} ({1})'.format(L(30021), len(groups)), lines, preselect=position)
+        choice = choose('{0} ({1})'.format(L(30021), len(groups)), rows, position)
         if choice < 0:
             return
         position = choice
         movie = movies[choice]
-        pick = dialog.contextmenu([L(30171), L(30031)])
+        pick = xbmcgui.Dialog().contextmenu([L(30171), L(30031)])
         if pick == 0:
             xbmc.Player().play(movie.get('file'))
             return

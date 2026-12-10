@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- myKodi's list window: the whole width of the screen, no pictures, so long paths fit -->
+<window>
+    <defaultcontrol always="true">50</defaultcontrol>
+    <controls>
+        <control type="image">
+            <left>0</left>
+            <top>0</top>
+            <width>1920</width>
+            <height>1080</height>
+            <texture colordiffuse="F2101418">mykodi-white.png</texture>
+        </control>
+        <control type="label" id="1">
+            <left>60</left>
+            <top>28</top>
+            <width>1500</width>
+            <height>50</height>
+            <font>font13</font>
+            <textcolor>FFFFFFFF</textcolor>
+            <aligny>center</aligny>
+        </control>
+        <control type="label">
+            <left>1560</left>
+            <top>28</top>
+            <width>300</width>
+            <height>50</height>
+            <font>font12</font>
+            <textcolor>FF9A9A9A</textcolor>
+            <align>right</align>
+            <aligny>center</aligny>
+            <label>$INFO[Container(50).CurrentItem]$INFO[Container(50).NumItems, / ]</label>
+        </control>
+        <control type="image">
+            <left>60</left>
+            <top>86</top>
+            <width>1800</width>
+            <height>2</height>
+            <texture colordiffuse="40FFFFFF">mykodi-white.png</texture>
+        </control>
+        <control type="list" id="50">
+            <left>60</left>
+            <top>100</top>
+            <width>1800</width>
+            <height>950</height>
+            <onup>50</onup>
+            <ondown>50</ondown>
+            <scrolltime tween="quadratic">150</scrolltime>
+            <itemlayout height="76" width="1800">
+                <control type="label">
+                    <left>16</left>
+                    <top>4</top>
+                    <width>1768</width>
+                    <height>38</height>
+                    <font>font13</font>
+                    <textcolor>FFE6E6E6</textcolor>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>40</top>
+                    <width>1768</width>
+                    <height>32</height>
+                    <font>font12</font>
+                    <textcolor>FF8C8C8C</textcolor>
+                    <label>$INFO[ListItem.Label2]</label>
+                </control>
+            </itemlayout>
+            <focusedlayout height="76" width="1800">
+                <control type="image">
+                    <width>1800</width>
+                    <height>76</height>
+                    <texture colordiffuse="FF1E5F9E">mykodi-white.png</texture>
+                    <visible>Control.HasFocus(50)</visible>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>4</top>
+                    <width>1768</width>
+                    <height>38</height>
+                    <font>font13</font>
+                    <textcolor>FFFFFFFF</textcolor>
+                    <scroll>true</scroll>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>40</top>
+                    <width>1768</width>
+                    <height>32</height>
+                    <font>font12</font>
+                    <textcolor>FFD0D8E0</textcolor>
+                    <scroll>true</scroll>
+                    <label>$INFO[ListItem.Label2]</label>
+                </control>
+            </focusedlayout>
+        </control>
+    </controls>
+</window>

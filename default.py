@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(xbmcaddon.Addon().getAddonInfo('path'), 'resourc
 
 import browse  # noqa: E402
 import cleanup  # noqa: E402
+import identify  # noqa: E402
 import library  # noqa: E402
 import logview  # noqa: E402
 import subtitles  # noqa: E402
@@ -62,6 +63,7 @@ def main_menu():
 def library_menu():
     add(L(30020), 'unrecognised', folder=False, icon='DefaultVideo.png')
     add(L(30021), 'duplicates', folder=False, icon='DefaultMovies.png')
+    add(L(30182), 'guides', folder=False, icon='DefaultTVShows.png')
     add(L(30022), 'scan', folder=False, icon='DefaultAddonsUpdates.png')
     add(L(30023), 'clean', folder=False, icon='DefaultAddonService.png')
     end()
@@ -85,6 +87,9 @@ ROUTES = {
     'sync': sync_menu,
     'unrecognised': browse.unrecognised,
     'duplicates': browse.duplicates,
+    'guides': browse.guides,
+    'test_tmdb': identify.test_tmdb,
+    'test_tvdb': identify.test_tvdb,
     'scan': lambda: library.scan(PARAMS.get('directory')),
     'clean': library.clean,
     'thumbnails': cleanup.thumbnails,

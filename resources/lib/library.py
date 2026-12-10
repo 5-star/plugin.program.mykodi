@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Video library: videos in the sources that the library does not have, duplicate movies, scan and clean."""
+import json
 import re
 import time
 from urllib.parse import unquote
@@ -221,6 +222,68 @@ def clean():
         rpc('VideoLibrary.Clean', {'showdialogs': True})
     except RpcError as exc:
         xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
+
+
+# ------------------------------------------------------------------ TV shows and their episode guide
+# Kodi looks new episodes up in the show's episode guide (in the library). A show added from an XML tvshow.nfo without
+# <episodeguide> has none, so its new episodes are never found, and the scanner marks the folder as seen, so it does
+# not try again until the folder changes. Both TV scrapers (TMDb, TheTVDB) take a guide made of the show's ids.
+GUIDE_IDS = ('tmdb', 'tvdb', 'imdb')
+
+
+def tv_shows():
+    result = rpc('VideoLibrary.GetTVShows', {'properties': ['title', 'year', 'file', 'uniqueid', 'episodeguide']}) or {}
+    return result.get('tvshows', [])
+
+
+def guide_of(ids):
+    """An episode guide from ids ({'tmdb': '2316', 'imdb': 'tt0386676', ...}); '' when there is none of them."""
+    found = {key: str(ids[key]) for key in GUIDE_IDS if ids.get(key)}
+    return json.dumps(found) if found else ''
+
+
+def shows_without_guide():
+    """[(show, guide)] of the TV shows with no episode guide; guide is '' when the show has no usable id."""
+    return [(show, guide_of(show.get('uniqueid') or {})) for show in tv_shows() if not (show.get('episodeguide') or '').strip()]
+
+
+def show_in_folder(folder):
+    key = norm(folder)
+    for show in tv_shows():
+        if norm(show.get('file') or '') == key:
+            return show
+    return None
+
+
+def mark_changed(folder):
+    """Make the scanner look at the folder again: a file created and deleted changes the folder's date, and so the
+    hash Kodi keeps of it."""
+    marker = join(folder, '.mykodi-rescan')
+    handle = xbmcvfs.File(marker, 'w')
+    try:
+        handle.write(bytearray(b'x'))
+    finally:
+        handle.close()
+    xbmcvfs.delete(marker)
+
+
+def set_guide(show_id, guide):
+    rpc('VideoLibrary.SetTVShowDetails', {'tvshowid': show_id, 'episodeguide': guide})
+
+
+def fix_guides(pairs):
+    """Give each show its guide and scan its folder for the missing episodes; the number of shows done."""
+    done = 0
+    for show, guide in pairs:
+        folder = as_folder(show.get('file') or '')
+        try:
+            set_guide(show['tvshowid'], guide)
+            mark_changed(folder)
+            rpc('VideoLibrary.Scan', {'directory': folder, 'showdialogs': True})
+            done += 1
+        except (RpcError, OSError) as exc:
+            log('episode guide of {0} not set: {1}'.format(show.get('title'), exc))
+    return done
 
 
 def folder_of(path):
