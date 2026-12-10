@@ -119,19 +119,24 @@ def guides():
 
 
 def duplicates():
-    groups = library.duplicate_movies()
-    if not groups:
-        xbmcgui.Dialog().ok(NAME, L(30037))
-        return
-    movies = [movie for group in groups for movie in group]
-    rows = [('{0} ({1})'.format(m.get('title') or m.get('label'), m.get('year') or '?'), m.get('file') or '') for m in movies]
+    """Movies in the library more than once; the first line checks the library again (after removing some)."""
     position = 0
     while True:
-        choice = choose('{0} ({1})'.format(L(30021), len(groups)), rows, position)
+        groups = library.duplicate_movies()
+        checked = time.strftime('%Y-%m-%d %H:%M')
+        movies = [movie for group in groups for movie in group]
+        rows = [('[B]{0}[/B]'.format(L(30024)), L(30036).format(checked, len(movies)))]
+        if not movies:
+            rows.append((_grey(L(30037)), ''))
+        rows += [('{0} ({1})'.format(m.get('title') or m.get('label'), m.get('year') or '?'), m.get('file') or '')
+                 for m in movies]
+        choice = choose('{0} ({1})'.format(L(30021), len(groups)), rows, min(position, len(rows) - 1))
         if choice < 0:
             return
         position = choice
-        movie = movies[choice]
+        if choice == 0 or not movies:  # check again, or the "none" line
+            continue
+        movie = movies[choice - 1]
         pick = xbmcgui.Dialog().contextmenu([L(30171), L(30031)])
         if pick == 0:
             xbmc.Player().play(movie.get('file'))

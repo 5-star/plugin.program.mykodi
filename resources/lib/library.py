@@ -27,6 +27,12 @@ SYSTEM_FOLDERS = {'@eadir', '#recycle', '$recycle.bin', '.trash', '.trashes', 's
 # theme.mp4 / backdrop.mkv (theme videos of Emby, Jellyfin and Kodi skins) are not library videos either
 EXTRA_NAME = re.compile(r'(^|[\W_])(sample|trailer|featurette|teaser)([\W_]|$)|^(theme|backdrop)\d*$|-'
                         + EXTRA_WORDS.replace(' ?', '') + r'$', re.IGNORECASE)
+# Kodi never scans a folder holding a ".nomedia" file (nor the folders inside it): e.g. a "Split" folder with the parts
+# of a film that is in the library whole
+NOMEDIA = '.nomedia'
+# a part of a film in several files: "cd1", "part 2", "pt3", "disc 1"... or a leading number ("01 Sync", "2. The
+# Alphabet")
+PART_NUMBER = re.compile(r'(?:^|[\s._-])(?:cd|dvd|part|pt|dis[ck])[\s._-]*(\d+)|^(\d{1,3})(?:[\s._)-]|$)', re.IGNORECASE)
 CACHE = 'unrecognised.json'
 IGNORED = 'ignored.json'
 CHOSEN = 'unrecognised_sources.json'
@@ -120,6 +126,8 @@ def find_unrecognised():
                 except Exception as exc:  # unreadable folder: carry on with the rest
                     log('cannot list {0}: {1!r}'.format(folder, exc))
                     continue
+                if any(f.lower() == NOMEDIA for f in files):  # Kodi leaves it (and what is inside) out
+                    continue
                 lower = {d.lower() for d in dirs}
                 if 'bdmv' in lower or 'video_ts' in lower:  # a BluRay / DVD folder counts as one video
                     checked += 1
@@ -159,12 +167,43 @@ def is_extra(path):
     return any(EXTRA_FOLDER.match(part) for part in parts[:-1]) or bool(EXTRA_NAME.search(name[:dot] if dot > 0 else name))
 
 
+def _no_media(folder, seen):
+    """True when the folder, or one above it, holds a .nomedia file (Kodi does not scan it); seen: {folder: answer}."""
+    path = folder.replace('\\', '/').rstrip('/')
+    while path and '/' in path:
+        if path not in seen:
+            seen[path] = xbmcvfs.exists(path + '/' + NOMEDIA)
+        if seen[path]:
+            return True
+        path = path.rsplit('/', 1)[0]
+    return False
+
+
 def unrecognised():
-    """The last check: {'checked_at', 'checked', 'items'} or None (extras left out, also from older checks)."""
+    """The last check: {'checked_at', 'checked', 'items'} or None (extras and .nomedia folders left out, also from older
+    checks)."""
     cache = load_json(CACHE, None)
     if cache:
-        cache['items'] = [item for item in cache['items'] if item.get('disc') or not is_extra(item['path'])]
+        seen = {}
+        cache['items'] = [item for item in cache['items']
+                          if (item.get('disc') or not is_extra(item['path'])) and not _no_media(item['folder'], seen)]
     return cache
+
+
+def _part(movie):
+    """(folder, part number) of a library movie, the number None when its file name has none."""
+    path = (movie.get('file') or '').replace('\\', '/')
+    folder, _sep, name = path.rpartition('/')
+    found = PART_NUMBER.search(name.rsplit('.', 1)[0])
+    return folder.lower(), (found.group(1) or found.group(2)).lstrip('0') if found else None
+
+
+def _is_parts(group):
+    """The parts of one film (same folder, each with its own part number), not copies of it."""
+    parts = [_part(movie) for movie in group]
+    folders = {folder for folder, _n in parts}
+    numbers = [number for _f, number in parts]
+    return len(folders) == 1 and None not in numbers and len(set(numbers)) == len(numbers)
 
 
 def ignore(path):
@@ -199,10 +238,12 @@ def duplicate_movies():
     result = rpc('VideoLibrary.GetMovies', {'properties': ['title', 'year', 'imdbnumber', 'file']}) or {}
     groups = {}
     for movie in result.get('movies', []):
+        if is_extra(movie.get('file') or ''):  # bonus material taken for the film (an "Extras" folder) is no copy
+            continue
         uid = (movie.get('imdbnumber') or '').strip()
         key = ('id', uid) if uid else ('title', (movie.get('title') or movie.get('label') or '').lower(), movie.get('year'))
         groups.setdefault(key, []).append(movie)
-    duplicates = [group for group in groups.values() if len(group) > 1]
+    duplicates = [group for group in groups.values() if len(group) > 1 and not _is_parts(group)]
     duplicates.sort(key=lambda group: (group[0].get('title') or '').lower())
     return duplicates
 

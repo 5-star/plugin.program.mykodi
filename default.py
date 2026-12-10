@@ -53,7 +53,6 @@ def end(content='files'):
 def main_menu():
     add(L(30002), 'library', icon='DefaultMovies.png')
     add(L(30003), 'cleanup', icon='DefaultAddonService.png')
-    add(L(30004), 'subtitles', folder=False, icon='DefaultSubtitles.png')
     add(L(30005), 'sync', icon='DefaultNetwork.png')
     add(L(30006), 'log', folder=False, icon='DefaultIconError.png')
     add(L(30007), 'settings', folder=False, icon='DefaultAddonProgram.png')

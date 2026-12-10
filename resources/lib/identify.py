@@ -4,6 +4,7 @@ also on TheTVDB with an API key) or take an IMDb / TMDb / TheTVDB id or link, wr
 the link in the .nfo instead of guessing from the name."""
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -13,6 +14,7 @@ import xbmcvfs
 
 from common import L, NAME, RpcError, as_folder, basename, join, log, parent, rpc, setting, write_bytes
 import library
+from listwindow import choose
 
 TIMEOUT = 20
 USER_AGENT = 'myKodi (Kodi)'
@@ -25,6 +27,8 @@ TMDB_SHORT = re.compile(r'^\s*tmdb\s*[:/ ]\s*(movie|tv)?\s*[:/ ]?\s*(\d+)\s*$', 
 SEASON_FOLDER = re.compile(r'^(season|temporada|series|staffel|saison|s)[\s._-]*\d+$|^specials$', re.IGNORECASE)
 EPISODE = re.compile(r'[Ss]\d{1,2}[ ._-]*[Ee]\d{1,3}|\b\d{1,2}x\d{2,3}\b')
 # where a release name stops being the title
+CAST_COUNT = 2       # main actors shown next to each result
+CAST_LOOKUPS = 12    # results whose cast is asked for (TMDb / TheTVDB do not give it in the search)
 NOISE_ONLY = re.compile(r'\b(2160p|1080p|720p|480p|4k|uhd|hdr|bluray|blu-ray|brrip|bdrip|'
                    r'web-?dl|webrip|hdtv|dvdrip|remux|x264|x265|h\.?264|h\.?265|hevc|xvid|proper|repack|extended|'
                    r'unrated|multi|dual)\b', re.IGNORECASE)
@@ -46,6 +50,47 @@ def _tmdb(path, key, params=None):
     else:
         params['api_key'] = key
     return _get('https://api.themoviedb.org/3' + path + ('?' + urlencode(params) if params else ''), headers)
+
+
+def _with_cast(results, cast_of):
+    """Add the main actors to the labels of the first results; cast_of(result) asks for them, in parallel. A failed
+    lookup only leaves that result without actors."""
+    def one(result):
+        try:
+            return cast_of(result)
+        except Exception as exc:  # noqa: BLE001 - network or data: no actors for this one
+            log('identify: cast of {0} not found: {1!r}'.format(result[1], exc))
+            return []
+    first = results[:CAST_LOOKUPS]
+    if not first:
+        return results
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        casts = list(pool.map(one, first))
+    return [_label_cast(result, cast) for result, cast in zip(first, casts)] + results[CAST_LOOKUPS:]
+
+
+POSTERS = {}  # (source, id) -> cover picture of a search result, shown in the results list
+
+
+def _poster(source, ident, address):
+    if address:
+        POSTERS[(source, str(ident))] = address
+
+
+def _two_lines(label):
+    """A result's label as the list window's two lines: 'Title (year)' and the grey part (kind, id, actors)."""
+    title, _sep, rest = label.partition('  [COLOR grey]')
+    return title, rest.replace('[/COLOR]', '')
+
+
+def _label_cast(result, cast):
+    names = [n for n in cast if n][:CAST_COUNT]
+    if not names:
+        return result
+    kind, ident, label, year, source = result
+    extra = ' - ' + ', '.join(names)
+    label = label[:-len('[/COLOR]')] + extra + '[/COLOR]' if label.endswith('[/COLOR]') else label + extra
+    return kind, ident, label, year, source
 
 
 def guess(item):
@@ -103,10 +148,14 @@ def search_imdb(title):
                 'tvSeries': 'tv', 'tvMiniSeries': 'tv'}.get(entry.get('qid'))
         if not kind or not str(entry.get('id', '')).startswith('tt'):
             continue
-        label = '{0} ({1})  [COLOR grey]{2} - IMDb - {3}[/COLOR]'.format(entry.get('l'), entry.get('y') or '?',
-                                                                         L(30164) if kind == 'movie' else L(30165),
-                                                                         entry.get('s') or entry['id'])
-        found.append((kind, entry['id'], label, str(entry.get('y') or ''), 'imdb'))
+        label = '{0} ({1})  [COLOR grey]{2} - IMDb {3}[/COLOR]'.format(entry.get('l'), entry.get('y') or '?',
+                                                                        L(30164) if kind == 'movie' else L(30165),
+                                                                        entry['id'])
+        # the suggestions give the main actors ("s"): no lookup needed
+        stars = [n.strip() for n in (entry.get('s') or '').split(',')]
+        picture = (entry.get('i') or {}).get('imageUrl') or ''
+        _poster('imdb', entry['id'], picture.replace('._V1_.', '._V1_UX150_.'))  # a small copy
+        found.append(_label_cast((kind, entry['id'], label, str(entry.get('y') or ''), 'imdb'), stars))
     return found
 
 
@@ -124,7 +173,11 @@ def search_tmdb(title, key):
                                                                         L(30164) if kind == 'movie' else L(30165),
                                                                         entry['id'])
         found.append((kind, str(entry['id']), label, when, 'tmdb'))
-    return found
+        if entry.get('poster_path'):
+            _poster('tmdb', entry['id'], 'https://image.tmdb.org/t/p/w154' + entry['poster_path'])
+    # a TV show's "credits" are only its last season's: the whole show's cast, in billing order, is aggregate_credits
+    return _with_cast(found, lambda r: [c.get('name') for c in (_tmdb('/{0}/{1}/{2}'.format(
+        r[0], r[1], 'aggregate_credits' if r[0] == 'tv' else 'credits'), key).get('cast') or [])])
 
 
 class TvdbError(Exception):
@@ -155,9 +208,23 @@ def _tvdb_get(token, path):
         return json.loads(response.read().decode('utf-8')).get('data')
 
 
+def _tvdb_cast(token, ident):
+    """The actors of a TheTVDB show, main ones first."""
+    data = _tvdb_get(token, '/series/{0}/extended'.format(ident)) or {}
+    actors = [c for c in data.get('characters') or [] if c.get('type') == 3 or c.get('peopleType') == 'Actor']
+    actors.sort(key=lambda c: (not c.get('isFeatured'), c.get('sort') if c.get('sort') is not None else 999))
+    names = []
+    for actor in actors:
+        name = actor.get('personName')
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
 def search_tvdb(title, key, pin):
     """[(kind, id, label, year, source)] of the TV shows on TheTVDB."""
-    data = _tvdb_get(_tvdb_token(key, pin), '/search?' + urlencode({'query': title, 'type': 'series'})) or []
+    token = _tvdb_token(key, pin)
+    data = _tvdb_get(token, '/search?' + urlencode({'query': title, 'type': 'series'})) or []
     found = []
     for entry in data:
         ident = str(entry.get('tvdb_id') or '').strip()
@@ -166,7 +233,8 @@ def search_tvdb(title, key, pin):
         when = str(entry.get('year') or '')[:4]
         label = '{0} ({1})  [COLOR grey]{2} - TheTVDB {3}[/COLOR]'.format(entry.get('name'), when or '?', L(30165), ident)
         found.append(('tv', ident, label, when, 'tvdb'))
-    return found
+        _poster('tvdb', ident, entry.get('thumbnail') or entry.get('image_url'))
+    return _with_cast(found, lambda r: _tvdb_cast(token, r[1]))
 
 
 def tvdb_slug_id(slug, key, pin):
@@ -232,7 +300,9 @@ def identify(item):
         if not results:
             dialog.ok(NAME, L(30162).format(text))
             return False
-        pick = dialog.select(L(30166).format(text), [r[2] for r in results])
+        # myKodi's own window: the whole width of the screen and a selected line that can be read
+        pick = choose(L(30166).format(text), [_two_lines(r[2]) + (POSTERS.get((r[4], r[1]), ''),) for r in results],
+                      thumbs=True)
         if pick < 0:
             return False
         kind, ident, _label, _year, source = results[pick]

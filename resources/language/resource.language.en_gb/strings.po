@@ -478,3 +478,11 @@ msgstr "The TheTVDB key works."
 msgctxt "#30189"
 msgid "Could not reach {0}:[CR]{1}"
 msgstr "Could not reach {0}:[CR]{1}"
+
+msgctxt "#30190"
+msgid "myKodi: subtitle timing"
+msgstr "myKodi: subtitle timing"
+
+msgctxt "#30191"
+msgid "No subtitle file next to this video"
+msgstr "No subtitle file next to this video"

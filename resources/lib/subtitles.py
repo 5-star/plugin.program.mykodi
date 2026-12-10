@@ -151,10 +151,19 @@ def _clock(seconds):
 
 
 # ------------------------------------------------------------------ the dialogs
-def _choose_file(player):
-    video = player.getPlayingFile() if player.isPlayingVideo() else ''
+def _first_part(video):
+    """A stack (a film in several files) by its first file."""
+    if video.startswith('stack://'):
+        return video[len('stack://'):].split(' , ')[0]
+    return video
+
+
+def _choose_file(video):
+    """The subtitle of a video: the subtitle files next to it with its name ("Film.srt", "Film.pt.srt"...), one asked
+    for when there are several; None (after saying so) when there is none."""
+    video = _first_part(video)
     streamed = video.startswith(('http://', 'https://', 'plugin://', 'pvr://', 'rtmp://', 'rtsp://', 'udp://'))
-    folder = parent(video) if video and not streamed and not video.startswith('stack://') else ''
+    folder = parent(video) if video and not streamed else ''
     names = []
     if folder:
         base = basename(video).rsplit('.', 1)[0].lower()
@@ -163,21 +172,25 @@ def _choose_file(player):
                            if n.lower().endswith(SUB_EXT) and n.lower().startswith(base))
         except Exception:
             names = []
-    choice = xbmcgui.Dialog().select(L(30060), names + [L(30061)]) if names else len(names)
-    if choice < 0:
+    if not names:
+        xbmcgui.Dialog().ok(NAME, L(30191))
         return None
-    if choice < len(names):
-        return join(folder, names[choice])
-    path = xbmcgui.Dialog().browse(1, L(30060), 'video', '|'.join(SUB_EXT), False, False, folder)
-    return path if path and path != folder and path.lower().endswith(SUB_EXT) else None
+    choice = xbmcgui.Dialog().select(L(30060), names) if len(names) > 1 else 0
+    return join(folder, names[choice]) if choice >= 0 else None
 
 
-def align():
+def align(video=None):
+    """Timing of the subtitles of a video (from its context menu), or of the one playing; syncing with what is being
+    said is offered when that video is the one playing."""
     player = xbmc.Player()
-    path = _choose_file(player)
+    playing_file = player.getPlayingFile() if player.isPlayingVideo() else ''
+    video = video or playing_file
+    if not video:
+        return
+    path = _choose_file(video)
     if not path:
         return
-    playing = player.isPlayingVideo()
+    playing = bool(playing_file) and _first_part(playing_file) == _first_part(video)
     has_backup = xbmcvfs.exists(path + ORIG)
     actions = [('shift', L(30062))]
     if playing:

@@ -1,2 +1,3 @@
+[B]1.0.2[/B] - Identify results with cover, year and main actors in a full-width window; subtitle timing from the context menu of a movie or episode; duplicates: check again, extras and film parts left out; .nomedia folders left out of the videos not in the library.
 [B]1.0.1[/B] - Identify a TV show gives it an episode guide and rescans it, so all its episodes are found (the old .nfo is kept); TV shows without an episode guide fixed in one step; full-width lists with the whole path; TMDb / TheTVDB key tests.
 [B]1.0.0[/B] - First version: videos not in the library, duplicate movies, library update/clean, thumbnail and package clean-up, subtitle timing, settings between Kodis, log errors.

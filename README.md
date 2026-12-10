@@ -31,6 +31,8 @@ Maintenance tools for Kodi, in one add-on (*Add-ons → Program add-ons → myKo
 - **Downloaded add-on packages** (`addons/packages`).
 
 ## Subtitle timing (SRT, ASS/SSA)
+From the context menu of a movie or an episode (**myKodi: subtitle timing**): the subtitle files next to the video
+with its name are used (one is asked for when there are several).
 - **Move by some seconds** (negative = earlier).
 - **Sync with what is being said now** (while the video plays): the video pauses and you pick the line being said.
   Doing it again later in the video, with both points, also corrects the speed (subtitles that drift).

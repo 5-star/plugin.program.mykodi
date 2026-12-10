@@ -478,3 +478,11 @@ msgstr "A chave da TheTVDB funciona."
 msgctxt "#30189"
 msgid "Could not reach {0}:[CR]{1}"
 msgstr "Não foi possível falar com o {0}:[CR]{1}"
+
+msgctxt "#30190"
+msgid "myKodi: subtitle timing"
+msgstr "myKodi: acertar legendas"
+
+msgctxt "#30191"
+msgid "No subtitle file next to this video"
+msgstr "Não há ficheiros de legendas ao lado deste vídeo"
