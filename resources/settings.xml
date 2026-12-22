@@ -7,6 +7,6 @@
     <setting id="tvdb_pin" type="text" label="30175" default="" option="hidden"/>
     <setting id="tvdb_test" type="action" label="30184" action="RunPlugin(plugin://plugin.program.mykodi/?action=test_tvdb)" option="close"/>
     <setting id="min_size_mb" type="number" label="30122" default="0"/>
-    <setting id="thumb_days" type="slider" label="30123" default="90" range="0,30,720" option="int"/>
+    <setting id="thumb_days" type="number" label="30123" default="90"/>
   </category>
 </settings>

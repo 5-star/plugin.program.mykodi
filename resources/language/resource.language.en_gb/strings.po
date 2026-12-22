@@ -300,8 +300,8 @@ msgid "Videos not in the library: skip files smaller than (MB)"
 msgstr "Videos not in the library: skip files smaller than (MB)"
 
 msgctxt "#30123"
-msgid "Thumbnails: old after (days, 0 = never)"
-msgstr "Thumbnails: old after (days, 0 = never)"
+msgid "Thumbnails: old after (days, from 1)"
+msgstr "Thumbnails: old after (days, from 1)"
 
 msgctxt "#30132"
 msgid "Error:[CR]{0}"

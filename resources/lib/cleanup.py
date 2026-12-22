@@ -27,7 +27,7 @@ def _parse_time(text):
 def thumbnails():
     """Find thumbnail files no database entry uses, entries whose file is gone and thumbnails not shown for a long
     time; the user chooses which of them to delete."""
-    days = setting_int('thumb_days', 90)
+    days = max(1, setting_int('thumb_days', 90))
     progress = xbmcgui.DialogProgress()
     progress.create(NAME, L(30042))
     try:
