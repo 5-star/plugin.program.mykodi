@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.program.mykodi" name="myKodi" version="1.0.3" provider-name="Luis Rodrigues">
+<addon id="plugin.program.mykodi" name="myKodi" version="1.0.4" provider-name="Luis Rodrigues">
   <requires>
     <import addon="xbmc.python" version="3.0.1"/>
   </requires>
@@ -22,7 +22,10 @@
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <source>https://github.com/5-star/plugin.program.mykodi</source>
-    <news>1.0.3
+    <news>1.0.4
+- Videos not in the library: the same on local disks and on shares (smb://, nfs://, \\server\share), also when one side has the user:password@ or %-escapes in the path and the other not; the .nomedia check stops at the share
+
+1.0.3
 - Thumbnails: the age in days takes any number from 1 (it went in steps of 30)
 
 1.0.2

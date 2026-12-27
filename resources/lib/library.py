@@ -38,8 +38,19 @@ IGNORED = 'ignored.json'
 CHOSEN = 'unrecognised_sources.json'
 
 
+# where a path stops going up: "smb://server" (any share URL), "//server" (a Windows network path), or nothing (local)
+_TOP = re.compile(r'^([a-z][a-z0-9+.-]*://[^/]*|//[^/]+)', re.IGNORECASE)
+
+
 def norm(path):
-    return path.replace('\\', '/').rstrip('/').lower()
+    """A path to compare: local (C:\\Movies) or on a share (smb://, nfs://...), where the user:password@ of the URL and
+    %-escapes are left out, as one side may have them and the other not."""
+    path = path.replace('\\', '/')
+    scheme, sep, rest = path.partition('://')
+    if sep:
+        host, slash, tail = rest.partition('/')
+        path = scheme + sep + host.rsplit('@', 1)[-1] + slash + unquote(tail)
+    return path.rstrip('/').lower()
 
 
 def _split_stack(path):
@@ -170,7 +181,9 @@ def is_extra(path):
 def _no_media(folder, seen):
     """True when the folder, or one above it, holds a .nomedia file (Kodi does not scan it); seen: {folder: answer}."""
     path = folder.replace('\\', '/').rstrip('/')
-    while path and '/' in path:
+    top = _TOP.match(path)
+    top = len(top.group(1)) if top else 0  # never above the server of a share (no "smb://.nomedia")
+    while path and '/' in path and len(path) > top:
         if path not in seen:
             seen[path] = xbmcvfs.exists(path + '/' + NOMEDIA)
         if seen[path]:
