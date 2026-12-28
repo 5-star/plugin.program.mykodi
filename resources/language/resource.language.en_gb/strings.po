@@ -746,3 +746,15 @@ msgstr ""
 msgctxt "#30256"
 msgid "{0} videos seem to be gone: see \"Videos in the library not in the sources\""
 msgstr ""
+
+msgctxt "#30257"
+msgid "Choose the right TV show"
+msgstr ""
+
+msgctxt "#30258"
+msgid "{0} has no IMDb id, and StarMovies only keeps titles that have one. It stays only in Kodi and is not listed here again."
+msgstr ""
+
+msgctxt "#30259"
+msgid "Keep it on StarMovies without being in Kodi, do not list it"
+msgstr ""

@@ -746,3 +746,15 @@ msgstr "Retirar da biblioteca os vídeos cujo ficheiro já não existe, ao entra
 msgctxt "#30256"
 msgid "{0} videos seem to be gone: see \"Videos in the library not in the sources\""
 msgstr "{0} vídeos parecem ter desaparecido: vê \"Vídeos da biblioteca que não estão nas fontes\""
+
+msgctxt "#30257"
+msgid "Choose the right TV show"
+msgstr "Escolher a série certa"
+
+msgctxt "#30258"
+msgid "{0} has no IMDb id, and StarMovies only keeps titles that have one. It stays only in Kodi and is not listed here again."
+msgstr "{0} não tem id do IMDb, e o StarMovies só guarda títulos com esse id. Fica só no Kodi e não volta a aparecer aqui."
+
+msgctxt "#30259"
+msgid "Keep it on StarMovies without being in Kodi, do not list it"
+msgstr "Manter no StarMovies sem estar no Kodi, não mostrar mais"

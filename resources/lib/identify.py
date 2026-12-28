@@ -212,9 +212,9 @@ def search_movies(title, year, key, cast=True):
     return results if not key or not cast else _with_cast(results, lambda r: _tmdb_people('movie', r[1], key))
 
 
-def imdb_of_tmdb(ident, key):
-    """The IMDb id of a TMDb movie, '' when it has none."""
-    return _tmdb('/movie/{0}/external_ids'.format(ident), key).get('imdb_id') or ''
+def imdb_of_tmdb(ident, key, kind='movie'):
+    """The IMDb id of a TMDb movie or TV show (kind: 'tv'), '' when it has none."""
+    return _tmdb('/{0}/{1}/external_ids'.format(kind, ident), key).get('imdb_id') or ''
 
 
 class TvdbError(Exception):
@@ -296,7 +296,7 @@ def _nfo_target(item, kind):
     return base + '.nfo', as_folder(item['folder'])
 
 
-def ask(text, movies_only=False, note=''):
+def ask(text, movies_only=False, note='', shows_only=False):
     """(source, id, kind, label) of the movie or TV show the user chooses, starting from a title; None when cancelled.
     note: shown beside the heading of the results."""
     dialog = xbmcgui.Dialog()
@@ -312,6 +312,11 @@ def ask(text, movies_only=False, note=''):
                 dialog.ok(NAME, L(30162).format(text))
                 return None
             kind = 'movie'
+        if shows_only:
+            if kind == 'movie':
+                dialog.ok(NAME, L(30162).format(text))
+                return None
+            kind = 'tv'
         if kind is None:  # an IMDb id or a bare TMDb number: movie or TV show?
             pick = dialog.select(L(30163), [L(30164), L(30165)])
             if pick < 0:
@@ -340,6 +345,8 @@ def ask(text, movies_only=False, note=''):
                 if not results:
                     dialog.ok(NAME, L(30174) if isinstance(exc, TvdbError) else L(30161))
                     return None
+        if shows_only:
+            results = [result for result in results if result[0] == 'tv']
         if found_year:  # the same year first
             results.sort(key=lambda r: r[3] != found_year.group(1))
         if not results:
@@ -379,11 +386,13 @@ def link_of(source, ident, kind):
 
 def identify(item):
     """Ask, write the .nfo and scan the folder; True when something was written."""
-    dialog = xbmcgui.Dialog()
     chosen = ask('{0} {1}'.format(*guess(item)).strip())
-    if not chosen:
-        return False
-    source, ident, kind, _label = chosen
+    return bool(chosen) and write(item, *chosen[:3])
+
+
+def write(item, source, ident, kind):
+    """Write the .nfo of what was chosen and scan the folder; False when it was not written."""
+    dialog = xbmcgui.Dialog()
     link = link_of(source, ident, kind)
     nfo, folder = _nfo_target(item, kind)
     if xbmcvfs.exists(nfo):
@@ -400,7 +409,7 @@ def identify(item):
     log('identify: {0} -> {1}'.format(nfo, link))
     if kind == 'tv':
         _existing_show(folder, source, ident)
-        if not EPISODE.search(basename(item['path'])):
+        if not item.get('show') and not EPISODE.search(basename(item['path'])):
             dialog.ok(NAME, L(30169))
     library.scan(folder)
     return True

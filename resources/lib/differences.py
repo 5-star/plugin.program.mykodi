@@ -16,9 +16,10 @@ import xbmc
 import xbmcgui
 import xbmcvfs
 
+import identify
 import library
 import rematch
-from common import L, NAME, RpcError, basename, load_json, log, notify, parent, play, rpc, save_json
+from common import L, NAME, RpcError, as_folder, basename, load_json, log, notify, parent, play, rpc, save_json, setting
 from listwindow import choose
 
 IGNORED = 'differences_ignored.json'
@@ -99,13 +100,16 @@ def _names(item, tv):
     return names
 
 
-def _twin(title, known, runtime):
-    """The title of Kodi with the name and year of that one of the site: the same words first, then the closest length."""
+def _twin(title, known, runtime, there):
+    """The title of Kodi with the name and year of that one of the site: the same words first, then the closest length.
+    One that the site has too, in its own right, only counts with the same words: "Destricted" is not "Restricted"."""
     words, found = rematch._words(title['title']), []
     for item, names in known:
         near = [other for other, year in names if other and (not year or not title['year'] or abs(year - title['year']) <= 1)]
         if any(rematch._same_title(other, words) for other in near):
             exact = any(sorted(other) == sorted(words) for other in near)
+            if not exact and _imdb(item) in there:
+                continue
             found.append((not exact, _off(_minutes(item), title['runtime']) if runtime and title['runtime'] else 0, len(found), item))
     return min(found)[3] if found else None
 
@@ -122,7 +126,7 @@ def compare(site, movies, shows):
         for title in site[kind]:
             if title['id'] in ids:
                 continue
-            twin = _twin(title, known, kind == 'movies')
+            twin = _twin(title, known, kind == 'movies', there)
             what = 'absent'
             if twin:
                 what = 'ask'
@@ -249,15 +253,52 @@ def _forget_wrong(row):
         _site('action=library_set&kind=movies&imdb={0}&keep=0'.format(wrong))
 
 
+def _choose_show(show, proposal=None):
+    """As rematch._choose_right, for a TV show: its id or link can be of IMDb, TMDb or TheTVDB."""
+    folder = as_folder(show['file'])
+    if proposal:
+        source, ident = 'imdb', proposal['ids']['imdb']
+    else:
+        chosen = identify.ask(' '.join(str(part) for part in (show.get('title'), show.get('year')) if part), shows_only=True)
+        if not chosen:
+            return False
+        source, ident, _kind, _label = chosen
+    if str((show.get('uniqueid') or {}).get(source) or '') == ident:
+        rematch.mark_right(show)
+        return True
+    return identify.write({'path': folder, 'folder': folder, 'show': True}, source, ident, 'tv')
+
+
+def _find_imdb(row):
+    """The site only has titles with an IMDb id: look for the one of a title that is right in Kodi and has none, or say that
+    it stays only in Kodi."""
+    item, show = row['movie'], row['kind'] == 'shows'
+    tmdb, key, imdb = (item.get('uniqueid') or {}).get('tmdb'), setting('tmdb_key').strip(), ''
+    if tmdb and key:
+        try:
+            imdb = identify.imdb_of_tmdb(tmdb, key, 'tv' if show else 'movie')
+        except (OSError, ValueError) as exc:  # network: nothing is known
+            log('differences: IMDb id of {0} not found: {1!r}'.format(item.get('title'), exc))
+            return
+    if not imdb:
+        xbmcgui.Dialog().ok(NAME, L(30258).format(rematch._title(item)))
+        return
+    ident = 'tvshowid' if show else 'movieid'
+    try:
+        rpc('VideoLibrary.SetTVShowDetails' if show else 'VideoLibrary.SetMovieDetails', {ident: item[ident], 'uniqueid': {'imdb': imdb}})
+    except RpcError as exc:  # the movie was renamed meanwhile and has another number
+        log('differences: IMDb id {0} not saved in {1}: {2}'.format(imdb, item.get('title'), exc))
+
+
 def _solve(row):
     """The menu of a line. The lines that are settled; None to close the window."""
     movie, title = row['movie'], row['title']
     film = movie if row['kind'] == 'movies' else None
     actions = []
-    if film and title:
+    if movie and title:
         actions.append(('correct', L(30207).format('{0}  [{1}]'.format(rematch._title(title), title['id']))))
-    if film:
-        actions.append(('choose', L(30194)))
+    if movie:
+        actions.append(('choose', L(30194 if film else 30257)))
     if title:
         actions.append(('drop', L(30247)))
     elif row['what'] == 'unsent' and _imdb(movie):
@@ -266,16 +307,18 @@ def _solve(row):
     actions += [(('info', imdb), L(30208).format(side, rematch._title(item))) for side, item, imdb in films if item and imdb]
     if film:
         actions.append(('play', L(30171)))
-    actions.append(('ignore', L(30195)))
+    actions.append(('ignore', L(30259 if title else 30195)))  # a title of the site: it stays there without being in Kodi
     if film and xbmc.getCondVisibility('System.AddonIsEnabled({0})'.format(rematch.CLEAN_REMOVE)):
         actions.append(('remove', L(30210)))
     pick = xbmcgui.Dialog().contextmenu([label for _action, label in actions])
     action = actions[pick][0] if pick >= 0 else ''
     if action in ('correct', 'choose'):
         proposal = {'title': rematch._title(title), 'ids': {'imdb': title['id']}} if action == 'correct' else None
-        if not rematch._choose_right(film, proposal):
+        if not (rematch._choose_right if film else _choose_show)(movie, proposal):
             return []
-        kept = action == 'choose' and _is_right(film)
+        kept = action == 'choose' and _is_right(movie)
+        if kept and not title and not _imdb(movie):
+            _find_imdb(row)
         if not kept:
             _forget_wrong(row)
         # Kodi was right: the title of the site is the wrong one, and the line stays until it is taken out there
