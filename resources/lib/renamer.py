@@ -5,6 +5,7 @@ the new one, and what the user has of it (watched, resume point, date added, rat
 """
 import re
 from urllib.parse import unquote
+from xml.sax.saxutils import escape
 
 import xbmc
 import xbmcgui
@@ -13,11 +14,13 @@ import xbmcvfs
 import identify
 import library
 import rematch
-from common import L, NAME, RpcError, as_folder, basename, join, load_json, log, notify, parent, read_bytes, rpc, save_json
+from common import L, NAME, RpcError, as_folder, basename, join, load_json, log, notify, parent, read_bytes, rpc, save_json, write_bytes
 
 PENDING = 'renamed_movies.json'  # {new path: what to give back to the movie once Kodi has it}
+ANSWER = 40  # seconds for the scraper to give a movie again
 KEPT = ['playcount', 'lastplayed', 'dateadded', 'resume', 'userrating', 'set', 'tag', 'art']
-ARTICLE = re.compile(r'^(The|A|An|La|Le|Les)\s+(.+)$')
+ARTICLE = re.compile(r'^(The|A|An|La|Le|Les)\s+(?!\1\b)(.+)$')  # not "La La Land"
+ARTICLE_LAST = re.compile(r'^(.+), (The|A|An|La|Le|Les)$')
 PART = re.compile(r'[ ._-]*\b(?:cd|dvd|part|pt|dis[ck])[ ._-]*\d+$', re.IGNORECASE)
 YEAR = re.compile(r'[\[(]?\b(?:19\d\d|20\d\d)\b[\])]?')
 
@@ -30,6 +33,11 @@ def clean(title):
     title = re.sub(r'[/\\|]', ' ', title)
     title = re.sub(r'[?*"<>\x00-\x1f]', '', title)
     return re.sub(r'\s+', ' ', title).strip(' .-')
+
+
+def natural(title):
+    """"Strada, La", as the scrapers give it -> "La Strada"."""
+    return ARTICLE_LAST.sub(r'\2 \1', title)
 
 
 def _told(name, title, year):
@@ -62,7 +70,7 @@ def _year(movie, exact):
 
 def plan(movie, title, exact=False):
     """(folder, new folder, [(file, new name)]) - new folder is '' when it stays; None when nothing changes."""
-    year = _year(movie, exact)
+    title, year = natural(title), _year(movie, exact)
     videos = library._split_stack(movie['file'])
     folder, _dirs, names, _videos, shared = rematch.folder_of(movie['file'])
     disc = basename(videos[0]).lower() in rematch.DISC_FILES
@@ -70,6 +78,7 @@ def plan(movie, title, exact=False):
     if not (shared or _others_inside(movie, folder)) and not _told(basename(folder), title, year):
         article = ARTICLE.match(clean(title))
         name = '{0}, {1}'.format(article.group(2), article.group(1)) if article else clean(title)
+        name = name[0].upper() + name[1:]
         new_folder = join(parent(folder), '{0} ({1}){2}'.format(name, year, _tail(basename(folder))))
     files = []
     stems = [] if disc else [rematch._split(basename(video))[0] for video in videos]
@@ -172,19 +181,89 @@ def give_back_pending():
             log('rename: {0} not restored: {1}'.format(path, exc))
 
 
+def _user_data(movie):
+    """What the user has of the movie."""
+    kept = (rpc('VideoLibrary.GetMovieDetails', {'movieid': movie['movieid'], 'properties': KEPT}) or {})['moviedetails']
+    return {name: kept.get(name) for name in KEPT}
+
+
+def _keep(path, kept):
+    """Write it down, for give_back_pending() once Kodi has the movie in that path."""
+    pending = load_json(PENDING, {})
+    pending[path] = kept
+    save_json(PENDING, pending)
+
+
+def _forget(path):
+    pending = load_json(PENDING, {})
+    pending.pop(path, None)
+    save_json(PENDING, pending)
+
+
+def _with_titles(text, movie):
+    """The text of an .nfo with the titles of the movie; without the title to sort by, which was made from the old one."""
+    for name, value in (('title', movie['title']), ('originaltitle', movie.get('originaltitle')), ('sorttitle', '')):
+        if value is not None:
+            tag = '<{0}>{1}</{0}>'.format(name, escape(value))
+            text = re.sub(r'<{0}>.*?</{0}>'.format(name), lambda _found: tag, text, count=1, flags=re.DOTALL)
+    return text
+
+
+def from_scraper(movie):
+    """The movie with the title that the scraper of the source gives now. A whole .nfo (an export of the library) would give
+    its own: it is put aside while Kodi gets the movie by its id, and comes back with the new titles. The same movie when it cannot be."""
+    ids = movie.get('uniqueid') or {}
+    source = 'tmdb' if ids.get('tmdb') else 'imdb'
+    if not ids.get(source) or xbmc.getCondVisibility('Library.IsScanningVideo'):
+        return movie
+    path, ident = movie['file'], str(ids[source])
+    video = rematch._first_file(path)
+    folder, disc = rematch._home(video), basename(video).lower() in rematch.DISC_FILES
+    nfo, _folder = identify._nfo_target({'path': folder if disc else video, 'folder': folder, 'disc': disc}, 'movie')
+    before, aside, kept = None, '', _user_data(movie)
+    if xbmcvfs.exists(nfo):
+        before, aside = read_bytes(nfo), rematch._aside(nfo)
+        if not aside:
+            return movie
+    _keep(path, kept)
+    done = None
+    try:
+        if rematch.write_link(path, nfo, source, ident):
+            rpc('VideoLibrary.RefreshMovie', {'movieid': movie['movieid'], 'ignorenfo': False})
+            done = rematch._wait(path, source, ident, movie['movieid'], ANSWER)
+    finally:
+        if xbmcvfs.exists(nfo):
+            xbmcvfs.delete(nfo)
+        if aside and xbmcvfs.rename(aside, nfo) and done:
+            text = before.decode('utf-8-sig', 'replace')
+            if '<movie' in text and write_bytes(nfo, _with_titles(text, done).encode('utf-8')):
+                # only the .nfo tells the length and the codecs, which Kodi loses when it gets a movie again
+                rpc('VideoLibrary.RefreshMovie', {'movieid': done['movieid'], 'ignorenfo': False})
+                done = rematch._wait(path, source, ident, done['movieid'], ANSWER) or rematch._now(path) or done
+        rematch.drop_links()
+        if done:
+            give_back_pending()
+        else:
+            _forget(path)
+    if not done:
+        log('rename: the scraper did not answer for {0}'.format(path))
+        return movie
+    log('rename: the scraper gives {0} -> {1}'.format(movie.get('title'), done['title']))
+    if done['title'] != movie.get('title'):
+        notify(L(30197).format(rematch._title(done)))
+    return done
+
+
 def _apply(movie, source, ident, work):
     folder, new_folder, files = work
-    kept = (rpc('VideoLibrary.GetMovieDetails', {'movieid': movie['movieid'], 'properties': KEPT}) or {})['moviedetails']
-    kept = {name: kept.get(name) for name in KEPT}
+    kept = _user_data(movie)
     failed = _move(folder, new_folder, files)
     if failed:
         xbmcgui.Dialog().ok(NAME, L(30214).format(failed))
         return None
     path = _new_path(movie['file'], folder, new_folder, files)
     log('rename: {0} -> {1}'.format(movie['file'], path))
-    pending = load_json(PENDING, {})
-    pending[path] = kept
-    save_json(PENDING, pending)
+    _keep(path, kept)
     right = load_json(rematch.RIGHT, {})
     right.pop(movie['file'], None)
     save_json(rematch.RIGHT, right)

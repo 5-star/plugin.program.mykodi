@@ -24,6 +24,8 @@ class _ListWindow(xbmcgui.WindowXMLDialog):
             if len(row) > 2 and row[2]:
                 item.setArt({'thumb': row[2]})
                 item.setProperty('line3', row[2])  # the window has one or the other
+            if len(row) > 3:
+                item.setProperty('line4', row[3])
             items.append(item)
         control.addItems(items)
         if self.rows:
@@ -44,8 +46,9 @@ class _ListWindow(xbmcgui.WindowXMLDialog):
 
 def choose(heading, rows, preselect=0, thumbs=False, lines=False):
     """rows: [(first line, second line)], or with thumbs [(first line, second line, picture)] in taller lines with the
-    picture on the left (mykodi-list-thumbs.xml), or with lines [(first, second, third line)] (mykodi-list-lines.xml); the position chosen, or -1."""
-    xml = 'mykodi-list-thumbs.xml' if thumbs else 'mykodi-list-lines.xml' if lines else 'mykodi-list.xml'
+    picture on the left (mykodi-list-thumbs.xml), or with lines [(first, second, third line)] (mykodi-list-lines.xml),
+    or with lines=4 one more (mykodi-list-lines4.xml); the position chosen, or -1."""
+    xml = 'mykodi-list-thumbs.xml' if thumbs else 'mykodi-list-lines4.xml' if lines == 4 else 'mykodi-list-lines.xml' if lines else 'mykodi-list.xml'
     window = _ListWindow(xml, ADDON.getAddonInfo('path'), 'default', '1080i')
     window.heading, window.rows, window.preselect, window.chosen = heading, list(rows), preselect, -1
     window.doModal()

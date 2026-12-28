@@ -10,6 +10,9 @@ Maintenance tools for Kodi, in one add-on (*Add-ons → Program add-ons → myKo
 - **Videos in the library not in the sources**: movies, episodes and TV shows of the library whose file is gone, or that
   are in a folder that is no longer a source. They can be removed from the library, all or some; no file is deleted. The
   videos of a source that is off are not checked, and everything is looked at again before removing.
+  Those whose file is gone also leave on their own, a minute after Kodi starts and after each scan (setting, on by default),
+  as Kodi itself only adds: nothing is removed while the source is off, more than a tenth of the library only gives a warning,
+  and what was watched goes to the same title in its new place.
 - **Identify** (on a video of the first list): type the title (the name of the file comes filled in) and pick the movie or
   TV show among the results of IMDb (or TMDb, with an API key in the settings; with a TheTVDB API key, TheTVDB's TV
   shows are added), or type an IMDb / TMDb / TheTVDB id or link (`tt0133093`, `https://www.imdb.com/title/tt0133093/`,
@@ -34,7 +37,7 @@ Maintenance tools for Kodi, in one add-on (*Add-ons → Program add-ons → myKo
 - **Differences between Kodi and StarMovies** (with the Star Movies add-on, 7.3.0 or later): titles that only one of them has;
   two movies with the same name and year, where the length of the file tells which one is wrong; and files whose length is far
   from the one of their movie. Each line has the title, id, director and length on both sides. Correct the movie in Kodi, remove
-  the title from the StarMovies library or put it there, see both pages, or say that it is right.
+  the title from the StarMovies library or put it there, see both pages, or say that it is right. The path of the file is shown.
 - **Update / Clean the library**.
 - **TV shows without an episode guide**: shows added from an XML `tvshow.nfo` without `<episodeguide>` have no
   guide in the library, so Kodi never finds their new episodes (and, having failed once, does not look at the folder

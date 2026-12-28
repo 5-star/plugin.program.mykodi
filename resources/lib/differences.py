@@ -194,7 +194,8 @@ def _lines(row):
         kodi = _about(rematch._title(movie), _imdb(movie), ', '.join((movie.get('director') or [])[:2]), (row['known'] or {}).get('runtime'))
     if title:
         site = _about(rematch._title(title), title['id'], title.get('by'), title.get('runtime'))
-    return first, '[COLOR orange]Kodi:[/COLOR] {0}'.format(kodi), '[COLOR lightgreen]StarMovies:[/COLOR] {0}'.format(site)
+    path = rematch._first_file(movie['file']) if movie else ''
+    return first, '[COLOR orange]Kodi:[/COLOR] {0}'.format(kodi), '[COLOR lightgreen]StarMovies:[/COLOR] {0}'.format(site), path
 
 
 def _ignore(row):
@@ -211,6 +212,18 @@ def _drop(rows):
     if gone:
         notify(L(30249).format(len(gone)))
     return gone
+
+
+def _drop_one(row):
+    """The same for one, when the user agrees."""
+    name = '{0}  [{1}]'.format(rematch._title(row['title']), row['title']['id'])
+    return _drop([row]) if xbmcgui.Dialog().yesno(NAME, L(30250).format(name)) else []
+
+
+def _is_right(film):
+    """Whether the movie Kodi had is the one the user chose; its file can have another name since."""
+    right, ident = load_json(rematch.RIGHT, {}), rematch._id(film)
+    return right.get(film['file']) == ident or (film['file'] not in right and ident in right.values())
 
 
 def _drop_some(rows):
@@ -262,13 +275,13 @@ def _solve(row):
         proposal = {'title': rematch._title(title), 'ids': {'imdb': title['id']}} if action == 'correct' else None
         if not rematch._choose_right(film, proposal):
             return []
-        # Kodi was right: the title of the site is still the wrong one, to be taken out there
-        kept = load_json(rematch.RIGHT, {}).get(film['file']) == rematch._id(film)
+        kept = action == 'choose' and _is_right(film)
         if not kept:
             _forget_wrong(row)
-        return [] if kept and title else [row]
+        # Kodi was right: the title of the site is the wrong one, and the line stays until it is taken out there
+        return _drop_one(row) if kept and title else [row]
     if action == 'drop':
-        return _drop([row]) if xbmcgui.Dialog().yesno(NAME, '{0}[CR]{1}'.format(rematch._title(title), L(30250).format(1))) else []
+        return _drop_one(row)
     if action == 'add':
         return [row] if _site('action=library_set&kind={0}&imdb={1}&keep=1'.format(row['kind'], _imdb(movie))) else []
     if action == 'play':
@@ -298,7 +311,7 @@ def differences():
         if not rows:
             lines.append(('none', ('[COLOR grey]{0}[/COLOR]'.format(L(30253)), '', '')))
         lines += [(row, _lines(row)) for row in rows]
-        choice = choose('{0} ({1})'.format(L(30234), len(rows)), [line for _what, line in lines], min(position, len(lines) - 1), lines=True)
+        choice = choose('{0} ({1})'.format(L(30234), len(rows)), [line for _what, line in lines], min(position, len(lines) - 1), lines=4)
         if choice < 0:
             return
         position, what = choice, lines[choice][0]

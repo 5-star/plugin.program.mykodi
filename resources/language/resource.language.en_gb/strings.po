@@ -740,57 +740,9 @@ msgid "Director: {0}"
 msgstr ""
 
 msgctxt "#30255"
-msgid "Movie titles: original or English"
+msgid "Take the videos whose file is gone out of the library, when Kodi starts and after each scan"
 msgstr ""
 
 msgctxt "#30256"
-msgid "Looking for the titles..."
-msgstr ""
-
-msgctxt "#30257"
-msgid "Titles not found: {0} (check again later)"
-msgstr ""
-
-msgctxt "#30258"
-msgid "This needs a TMDb key. Put it in the settings."
-msgstr ""
-
-msgctxt "#30259"
-msgid "Change the title of {0} movies in the library?[CR]Folders and files keep their names."
-msgstr ""
-
-msgctxt "#30260"
-msgid "Titles changed: {0}"
-msgstr ""
-
-msgctxt "#30261"
-msgid "Use the title \"{0}\""
-msgstr ""
-
-msgctxt "#30262"
-msgid "Use it, and rename the folder and the files too"
-msgstr ""
-
-msgctxt "#30263"
-msgid "Keep \"{0}\""
-msgstr ""
-
-msgctxt "#30264"
-msgid "original title for movies in: {0}; English for all the others"
-msgstr ""
-
-msgctxt "#30265"
-msgid "Change them all ({0})"
-msgstr ""
-
-msgctxt "#30266"
-msgid "only the title in the library"
-msgstr ""
-
-msgctxt "#30267"
-msgid "Show again the {0} titles that were kept"
-msgstr ""
-
-msgctxt "#30268"
-msgid "All the titles follow the rule"
+msgid "{0} videos seem to be gone: see \"Videos in the library not in the sources\""
 msgstr ""

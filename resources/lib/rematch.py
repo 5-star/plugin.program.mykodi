@@ -291,17 +291,17 @@ def _now(path):
     return None
 
 
-def _wait(path, source, ident):
-    """Wait for Kodi to have the movie with that id."""
+def _wait(path, source, ident, old=None, limit=WAIT):
+    """Wait for Kodi to have the movie with that id; old: the number it had, when it is the same movie got again."""
     monitor, bar = xbmc.Monitor(), xbmcgui.DialogProgress()
     bar.create(NAME, L(30201))
     try:
-        for second in range(0, WAIT, 2):
+        for second in range(0, limit, 2):
             if monitor.waitForAbort(2) or bar.iscanceled():
                 return None
-            bar.update(second * 100 // WAIT, L(30201))
+            bar.update(second * 100 // limit, L(30201))
             movie = _now(path)
-            if movie and str((movie.get('uniqueid') or {}).get(source) or '') == ident:
+            if movie and movie['movieid'] != old and str((movie.get('uniqueid') or {}).get(source) or '') == ident:
                 return movie
     finally:
         bar.close()
@@ -468,15 +468,16 @@ def _choose_right(movie, proposal=None):
         xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
         return False
     if done:
-        _rename(done)
+        _rename(done, fresh=True)
     return bool(done)
 
 
-def _rename(movie, say=False):
-    """Offer to name the folder and the files after the movie; what it is in Kodi then, or None."""
+def _rename(movie, say=False, fresh=False):
+    """Offer to name the folder and the files after the movie; what it is in Kodi then, or None. fresh: Kodi has just got it
+    from the scraper; if not, it is asked for again, as the title can be an old one or the one of an .nfo."""
     import renamer  # it uses this module
     try:
-        return renamer.offer(movie, say)
+        return renamer.offer(movie if fresh else renamer.from_scraper(movie), say)
     except RpcError as exc:
         xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
         return None

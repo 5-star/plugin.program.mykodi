@@ -6,6 +6,7 @@
     <setting id="tvdb_key" type="text" label="30173" default="" option="hidden"/>
     <setting id="tvdb_pin" type="text" label="30175" default="" option="hidden"/>
     <setting id="tvdb_test" type="action" label="30184" action="RunPlugin(plugin://plugin.program.mykodi/?action=test_tvdb)" option="close"/>
+    <setting id="remove_gone" type="bool" label="30255" default="true"/>
     <setting id="min_size_mb" type="number" label="30122" default="0"/>
     <setting id="thumb_days" type="number" label="30123" default="90"/>
   </category>

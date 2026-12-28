@@ -71,10 +71,11 @@ class Check(object):
         with ThreadPoolExecutor(READERS) as pool:
             self._on = dict(zip([name for name, _path in self.sources], pool.map(lambda source: _answers(source[1]), self.sources)))
 
-    def run(self):
-        """False when cancelled."""
-        bar = xbmcgui.DialogProgress()
-        bar.create(NAME, L(30027))
+    def run(self, stop=None):
+        """False when cancelled. stop: asked instead of showing the progress, when nobody is waiting (vanished.py)."""
+        bar = None if stop else xbmcgui.DialogProgress()
+        if bar:
+            bar.create(NAME, L(30027))
         pool = ThreadPoolExecutor(READERS)
         try:
             self.look_at_sources()
@@ -89,14 +90,16 @@ class Check(object):
             for number, job in enumerate(as_completed(jobs), 1):
                 states[id(jobs[job])] = job.result()
                 if number % 50 == 0:
-                    if bar.iscanceled():
+                    if stop() if stop else bar.iscanceled():
                         for other in jobs:
                             other.cancel()
                         return False
-                    bar.update(number * 100 // len(jobs), L(30028).format(L(30222), number))
+                    if bar:
+                        bar.update(number * 100 // len(jobs), L(30028).format(L(30222), number))
         finally:
             pool.shutdown()
-            bar.close()
+            if bar:
+                bar.close()
         self._keep(work, states)
         return True
 
