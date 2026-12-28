@@ -738,3 +738,59 @@ msgstr "Não há diferenças"
 msgctxt "#30254"
 msgid "Director: {0}"
 msgstr "Realizador: {0}"
+
+msgctxt "#30255"
+msgid "Movie titles: original or English"
+msgstr "Títulos dos filmes: original ou inglês"
+
+msgctxt "#30256"
+msgid "Looking for the titles..."
+msgstr "A procurar os títulos..."
+
+msgctxt "#30257"
+msgid "Titles not found: {0} (check again later)"
+msgstr "Títulos não encontrados: {0} (verifique de novo mais tarde)"
+
+msgctxt "#30258"
+msgid "This needs a TMDb key. Put it in the settings."
+msgstr "É preciso uma chave do TMDb. Ponha-a nas definições."
+
+msgctxt "#30259"
+msgid "Change the title of {0} movies in the library?[CR]Folders and files keep their names."
+msgstr "Mudar o título de {0} filmes na biblioteca?[CR]As pastas e os ficheiros ficam com o mesmo nome."
+
+msgctxt "#30260"
+msgid "Titles changed: {0}"
+msgstr "Títulos mudados: {0}"
+
+msgctxt "#30261"
+msgid "Use the title \"{0}\""
+msgstr "Usar o título \"{0}\""
+
+msgctxt "#30262"
+msgid "Use it, and rename the folder and the files too"
+msgstr "Usar, e mudar também o nome da pasta e dos ficheiros"
+
+msgctxt "#30263"
+msgid "Keep \"{0}\""
+msgstr "Manter \"{0}\""
+
+msgctxt "#30264"
+msgid "original title for movies in: {0}; English for all the others"
+msgstr "título original nos filmes em: {0}; em inglês em todos os outros"
+
+msgctxt "#30265"
+msgid "Change them all ({0})"
+msgstr "Mudar todos ({0})"
+
+msgctxt "#30266"
+msgid "only the title in the library"
+msgstr "só o título na biblioteca"
+
+msgctxt "#30267"
+msgid "Show again the {0} titles that were kept"
+msgstr "Voltar a mostrar os {0} títulos que foram mantidos"
+
+msgctxt "#30268"
+msgid "All the titles follow the rule"
+msgstr "Todos os títulos seguem a regra"

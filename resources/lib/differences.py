@@ -18,7 +18,7 @@ import xbmcvfs
 
 import library
 import rematch
-from common import L, NAME, RpcError, basename, load_json, log, notify, parent, rpc, save_json
+from common import L, NAME, RpcError, basename, load_json, log, notify, parent, play, rpc, save_json
 from listwindow import choose
 
 IGNORED = 'differences_ignored.json'
@@ -131,7 +131,8 @@ def compare(site, movies, shows):
                     paired.add(twin['file'])
             rows.append({'what': what, 'kind': kind, 'title': title, 'movie': twin, 'key': 'site:' + title['id']})
         for item in items:
-            if _imdb(item) not in there and item['file'] not in paired:
+            # the catalogue of the site does not have everything: one the user said is right is no longer a doubt
+            if _imdb(item) not in there and item['file'] not in paired and right.get(item['file']) != rematch._id(item):
                 rows.append({'what': 'unsent', 'kind': kind, 'title': None, 'movie': item, 'key': 'kodi:' + (_imdb(item) or item['file'])})
     for movie in movies:
         title, minutes = by_id.get(_imdb(movie)), _minutes(movie)
@@ -213,12 +214,26 @@ def _drop(rows):
 
 
 def _drop_some(rows):
-    """Choose which ones; only the ones that seem wrong come marked."""
+    """Choose which ones; the ones that seem wrong or that Kodi has nothing for come marked."""
     labels = ['{0} [{1}]  [COLOR grey]{2}[/COLOR]'.format(rematch._title(row['title']), row['title']['id'], L(KINDS[row['what']][1])) for row in rows]
-    picked = xbmcgui.Dialog().multiselect(L(30246), labels, preselect=[i for i, row in enumerate(rows) if row['what'] == 'site'])
+    picked = xbmcgui.Dialog().multiselect(L(30246), labels, preselect=[i for i, row in enumerate(rows) if row['what'] in ('site', 'absent')])
     if not picked or not xbmcgui.Dialog().yesno(NAME, L(30250).format(len(picked))):
         return []
     return _drop([rows[i] for i in picked])
+
+
+def _forget_wrong(row):
+    """Kodi has another movie for the file now: the one it had leaves the site, unless another file is that one."""
+    wrong = _imdb(row['movie'])
+    if not row['known'] or not wrong:
+        return
+    try:
+        movies = (rpc('VideoLibrary.GetMovies', {'properties': ['uniqueid']}) or {}).get('movies', [])
+    except RpcError as exc:
+        log('differences: {0} not taken out of the site: {1}'.format(wrong, exc))
+        return
+    if not any(_imdb(movie) == wrong for movie in movies):
+        _site('action=library_set&kind=movies&imdb={0}&keep=0'.format(wrong))
 
 
 def _solve(row):
@@ -245,14 +260,19 @@ def _solve(row):
     action = actions[pick][0] if pick >= 0 else ''
     if action in ('correct', 'choose'):
         proposal = {'title': rematch._title(title), 'ids': {'imdb': title['id']}} if action == 'correct' else None
-        return [row] if rematch._choose_right(film, proposal) else []
+        if not rematch._choose_right(film, proposal):
+            return []
+        # Kodi was right: the title of the site is still the wrong one, to be taken out there
+        kept = load_json(rematch.RIGHT, {}).get(film['file']) == rematch._id(film)
+        if not kept:
+            _forget_wrong(row)
+        return [] if kept and title else [row]
     if action == 'drop':
         return _drop([row]) if xbmcgui.Dialog().yesno(NAME, '{0}[CR]{1}'.format(rematch._title(title), L(30250).format(1))) else []
     if action == 'add':
         return [row] if _site('action=library_set&kind={0}&imdb={1}&keep=1'.format(row['kind'], _imdb(movie))) else []
     if action == 'play':
-        xbmc.Player().play(movie['file'])
-        return None
+        return [] if play(movie['file']) else None
     if action == 'ignore':
         _ignore(row)
         return [row]

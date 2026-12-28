@@ -128,5 +128,43 @@ def write_bytes(path, data):
         handle.close()
 
 
+class _Player(xbmc.Player):
+    failed = False
+
+    def onPlayBackError(self):
+        self.failed = True
+
+
+def play(path):
+    """Play a video and wait for its end, for the list it was chosen from to come back. False when the list should not:
+    Kodi is closing, or the user went on to play something else."""
+    player, monitor = _Player(), xbmc.Monitor()
+    if player.isPlaying():  # else its end would be taken for the end of this one
+        player.stop()
+        while player.isPlaying():
+            if monitor.waitForAbort(0.2):
+                return False
+    player.play(path)
+    waited = 0
+    while not player.isPlaying():  # a disk of the server may have to wake up
+        waited += 1
+        if monitor.waitForAbort(0.25):
+            return False
+        if player.failed or waited > 120:
+            return True
+    first = None
+    while player.isPlaying():
+        try:
+            now = player.getPlayingFile()
+        except RuntimeError:  # it ended in the meantime
+            break
+        first = first or now
+        if now != first and now.replace(',', ',,') not in path and now not in path:  # not the next part of a stack://
+            return False
+        if monitor.waitForAbort(0.5):
+            return False
+    return not monitor.waitForAbort(0.5)  # the video window closes first
+
+
 def busy(on):
     xbmc.executebuiltin('ActivateWindow(busydialognocancel)' if on else 'Dialog.Close(busydialognocancel)')

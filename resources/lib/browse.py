@@ -10,7 +10,7 @@ import xbmcvfs
 import identify
 import library
 import rematch
-from common import L, NAME, RpcError, basename, log, notify, rpc
+from common import L, NAME, RpcError, basename, log, notify, play, rpc
 from listwindow import choose
 
 
@@ -87,9 +87,8 @@ def _video_menu(item):
     elif action == 'play':
         if item.get('disc'):
             _open(item['folder'])
-        else:
-            xbmc.Player().play(item['path'])
-        return True
+            return True
+        return not play(item['path'])
     elif action == 'open':
         _open(item['folder'])
         return True
@@ -145,8 +144,8 @@ def duplicates():
         pick = xbmcgui.Dialog().contextmenu([label for _action, label in actions])
         action = actions[pick][0] if pick >= 0 else ''
         if action == 'play':
-            xbmc.Player().play(movie.get('file'))
-            return
+            if not play(movie.get('file')):
+                return
         if action == 'open':
             _open(library.folder_of(movie.get('file') or ''))
             return

@@ -18,7 +18,7 @@ import xbmcvfs
 
 import identify
 import library
-from common import (L, NAME, RpcError, as_folder, basename, busy, join, load_json, log, notify, parent, rpc, save_json,
+from common import (L, NAME, RpcError, as_folder, basename, busy, join, load_json, log, notify, parent, play, rpc, save_json,
                     read_bytes, setting, write_bytes)
 from listwindow import choose
 
@@ -585,8 +585,8 @@ def wrong_movies():
         elif action[0] == 'info':
             _starmovies_info(action[1])
         elif action == 'play':
-            xbmc.Player().play(what['file'])
-            return
+            if not play(what['file']):
+                return
         elif action == 'rename':
             if _rename(what, say=True):
                 movies.remove(what)

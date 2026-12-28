@@ -10,7 +10,7 @@ import xbmcgui
 import xbmcvfs
 
 import library
-from common import L, NAME, RpcError, as_folder, busy, log, notify, rpc
+from common import L, NAME, RpcError, as_folder, busy, log, notify, play, rpc
 from listwindow import choose
 
 READERS = 8
@@ -190,7 +190,8 @@ def not_in_sources():
             if pick < 0:
                 continue
             if actions[pick][0] == 'play':
-                xbmc.Player().play(what['path'])
-                return
+                if not play(what['path']):
+                    return
+                continue
             if xbmcgui.Dialog().yesno(NAME, '{0}[CR]{1}'.format(what['title'], L(30232).format(1))) and _remove(check, [what]):
                 check.items = [item for item in items if item is not what]

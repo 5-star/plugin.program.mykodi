@@ -33,6 +33,9 @@
 - Results of a movie search: the director and the length too (with a TMDb key), and the length of the file to compare
 - Duplicate movies: remove one from the library, or delete it with Clean Remove
 - Context menu of a movie: choose the right movie, also when nothing in the name tells it is wrong; the folder and the files can be renamed after it
+- Play, in the lists: when the video ends or is stopped, the list comes back at the same line
+- Differences between Kodi and StarMovies: a movie that is only in Kodi no longer comes back after it is confirmed as the right one; the wrong one leaves StarMovies when the right one is chosen
+- Library: movie titles, the original one for movies in Portuguese, English, Italian, French or Spanish and the English one for all the others (with a TMDb key); the MyMovieScraper add-on does the same for new movies
 
 1.0.4
 - Videos not in the library: the same on local disks and on shares (smb://, nfs://, \\server\share), also when one side has the user:password@ or %-escapes in the path and the other not; the .nomedia check stops at the share
