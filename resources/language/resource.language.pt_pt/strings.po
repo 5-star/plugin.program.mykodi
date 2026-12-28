@@ -486,3 +486,255 @@ msgstr "myKodi: acertar legendas"
 msgctxt "#30191"
 msgid "No subtitle file next to this video"
 msgstr "Não há ficheiros de legendas ao lado deste vídeo"
+
+msgctxt "#30192"
+msgid "Movies taken for another one"
+msgstr "Filmes trocados por outros"
+
+msgctxt "#30193"
+msgid "No movie seems to be taken for another one"
+msgstr "Nenhum filme parece trocado por outro"
+
+msgctxt "#30194"
+msgid "Choose the right movie..."
+msgstr "Escolher o filme certo..."
+
+msgctxt "#30195"
+msgid "It is right, do not list it"
+msgstr "Está certo, não mostrar mais"
+
+msgctxt "#30196"
+msgid "In Kodi: {0}[CR]Right one: [B]{1}[/B][CR]{2}[CR]Correct it? The video and the subtitles stay; this is deleted from the folder:[CR]{3}"
+msgstr "No Kodi: {0}[CR]Certo: [B]{1}[/B][CR]{2}[CR]Corrigir? O vídeo e as legendas ficam; da pasta é apagado:[CR]{3}"
+
+msgctxt "#30197"
+msgid "Corrected: {0}"
+msgstr "Corrigido: {0}"
+
+msgctxt "#30198"
+msgid "Kodi has not changed the movie yet; the .nfo with its link stays until it does. If it stays the same, use Refresh in the information of the movie and accept the local .nfo. Nothing was deleted: the old files have .mykodi-orig at the end of their names."
+msgstr "O Kodi ainda não mudou o filme; o .nfo com o link fica até ele mudar. Se continuar igual, use Atualizar na informação do filme e aceite o .nfo local. Nada foi apagado: os ficheiros antigos têm .mykodi-orig no fim do nome."
+
+msgctxt "#30199"
+msgid "myKodi: choose the right movie"
+msgstr "myKodi: escolher o filme certo"
+
+msgctxt "#30200"
+msgid "List again the {0} movies marked as right"
+msgstr "Voltar a mostrar os {0} filmes marcados como certos"
+
+msgctxt "#30201"
+msgid "Kodi is getting the movie..."
+msgstr "O Kodi está a obter o filme..."
+
+msgctxt "#30202"
+msgid "This movie is not in the library"
+msgstr "Este filme não está na biblioteca"
+
+msgctxt "#30203"
+msgid "Looking for the right movies..."
+msgstr "A procurar os filmes certos..."
+
+msgctxt "#30204"
+msgid "no id"
+msgstr "sem id"
+
+msgctxt "#30205"
+msgid "not found"
+msgstr "não encontrado"
+
+msgctxt "#30206"
+msgid "(the same)"
+msgstr "(é o mesmo)"
+
+msgctxt "#30207"
+msgid "Correct to: {0}"
+msgstr "Corrigir para: {0}"
+
+msgctxt "#30208"
+msgid "StarMovies: Info ({0}: {1})"
+msgstr "StarMovies: Informação ({0}: {1})"
+
+msgctxt "#30209"
+msgid "Star Movies did not open the page. Update that add-on (7.3.0 or later)."
+msgstr "O Star Movies não abriu a página. Atualize esse add-on (7.3.0 ou mais recente)."
+
+msgctxt "#30210"
+msgid "Clean Remove: delete the movie..."
+msgstr "Remoção limpa: apagar o filme..."
+
+msgctxt "#30211"
+msgid "Clean Remove did not open. Update that add-on (7.9.0 or later)."
+msgstr "A Remoção limpa não abriu. Atualize esse add-on (7.9.0 ou mais recente)."
+
+msgctxt "#30212"
+msgid "The names do not match the movie. Rename?[CR]{0}"
+msgstr "Os nomes não correspondem ao filme. Mudar?[CR]{0}"
+
+msgctxt "#30213"
+msgid "Other title..."
+msgstr "Outro título..."
+
+msgctxt "#30214"
+msgid "Could not rename to {0}: it exists already, or it cannot be written. Everything has the names it had."
+msgstr "Não foi possível mudar para {0}: já existe ou não dá para escrever. Ficou tudo com os nomes que tinha."
+
+msgctxt "#30215"
+msgid "The names were changed, but Kodi does not have the movie in the new folder yet. Update the library; open this list again afterwards to get back the watched state and the date added."
+msgstr "Os nomes foram mudados, mas o Kodi ainda não tem o filme na pasta nova. Atualize a biblioteca; depois volte a abrir esta lista para recuperar o visto e a data em que foi adicionado."
+
+msgctxt "#30216"
+msgid "Renamed: {0}"
+msgstr "Nome mudado: {0}"
+
+msgctxt "#30217"
+msgid "The movie has no id, title or year in Kodi. Choose the right movie first."
+msgstr "O filme não tem id, título ou ano no Kodi. Escolha primeiro o filme certo."
+
+msgctxt "#30218"
+msgid "The names already match the movie, or cannot be changed."
+msgstr "Os nomes já correspondem ao filme, ou não podem ser mudados."
+
+msgctxt "#30219"
+msgid "and {0} more files (subtitles, pictures, .nfo)"
+msgstr "e mais {0} ficheiros (legendas, imagens, .nfo)"
+
+msgctxt "#30220"
+msgid "The movie is playing or Kodi is updating the library. Try again afterwards."
+msgstr "O filme está em reprodução ou o Kodi está a atualizar a biblioteca. Tente de novo depois."
+
+msgctxt "#30221"
+msgid "Rename the folder and the files..."
+msgstr "Mudar o nome da pasta e dos ficheiros..."
+
+msgctxt "#30222"
+msgid "Videos in the library not in the sources"
+msgstr "Vídeos da biblioteca que não estão nas fontes"
+
+msgctxt "#30223"
+msgid "Nothing found: every video of the library is in the sources"
+msgstr "Nada encontrado: todos os vídeos da biblioteca estão nas fontes"
+
+msgctxt "#30224"
+msgid "Source off or empty: {0} videos not checked"
+msgstr "Fonte desligada ou vazia: {0} vídeos não verificados"
+
+msgctxt "#30225"
+msgid "Remove from the library... ({0})"
+msgstr "Retirar da biblioteca... ({0})"
+
+msgctxt "#30226"
+msgid "choose which ones; no file is deleted"
+msgstr "escolher quais; nenhum ficheiro é apagado"
+
+msgctxt "#30227"
+msgid "the file is gone"
+msgstr "o ficheiro já não existe"
+
+msgctxt "#30228"
+msgid "outside the sources"
+msgstr "fora das fontes"
+
+msgctxt "#30229"
+msgid "Remove from the library"
+msgstr "Retirar da biblioteca"
+
+msgctxt "#30230"
+msgid "Removed from the library: {0}"
+msgstr "Retirados da biblioteca: {0}"
+
+msgctxt "#30231"
+msgid "Removed from the library: {0} of {1}. The others are there now, or their source is off."
+msgstr "Retirados da biblioteca: {0} de {1}. Os outros já lá estão, ou a fonte está desligada."
+
+msgctxt "#30232"
+msgid "Remove from the library: {0}?[CR]Their watched state is lost. No file is deleted. If other Kodis share this library, they leave it there too."
+msgstr "Retirar da biblioteca: {0}?[CR]Perde-se o estado de visto. Nenhum ficheiro é apagado. Se outros Kodis usarem esta biblioteca, também lá deixam de aparecer."
+
+msgctxt "#30233"
+msgid "The file is there: Kodi adds it again at the next library update. To delete it, use Clean Remove."
+msgstr "O ficheiro existe: na próxima atualização da biblioteca o Kodi volta a adicioná-lo. Para o apagar, use a Remoção limpa."
+
+msgctxt "#30234"
+msgid "Differences between Kodi and StarMovies"
+msgstr "Diferenças entre o Kodi e o StarMovies"
+
+msgctxt "#30235"
+msgid "Reading the library of StarMovies..."
+msgstr "A ler a biblioteca do StarMovies..."
+
+msgctxt "#30236"
+msgid "This needs the Star Movies add-on, connected to your account."
+msgstr "Isto precisa do add-on Star Movies, ligado à sua conta."
+
+msgctxt "#30237"
+msgid "last check {0}"
+msgstr "última verificação {0}"
+
+msgctxt "#30238"
+msgid "Kodi seems to have the wrong movie"
+msgstr "o Kodi parece ter o filme errado"
+
+msgctxt "#30239"
+msgid "same name: which one is right?"
+msgstr "mesmo nome: qual é o certo?"
+
+msgctxt "#30240"
+msgid "the file has another length"
+msgstr "o ficheiro tem outra duração"
+
+msgctxt "#30241"
+msgid "StarMovies seems to have the wrong one"
+msgstr "o StarMovies parece ter o errado"
+
+msgctxt "#30242"
+msgid "only on StarMovies"
+msgstr "só está no StarMovies"
+
+msgctxt "#30243"
+msgid "only in Kodi"
+msgstr "só está no Kodi"
+
+msgctxt "#30244"
+msgid "file: {0} min"
+msgstr "ficheiro: {0} min"
+
+msgctxt "#30245"
+msgid "not there"
+msgstr "não está"
+
+msgctxt "#30246"
+msgid "Remove from the StarMovies library..."
+msgstr "Retirar da biblioteca do StarMovies..."
+
+msgctxt "#30247"
+msgid "Remove this one from the StarMovies library"
+msgstr "Retirar este da biblioteca do StarMovies"
+
+msgctxt "#30248"
+msgid "Put it in the StarMovies library"
+msgstr "Pôr na biblioteca do StarMovies"
+
+msgctxt "#30249"
+msgid "Removed from StarMovies: {0}"
+msgstr "Retirados do StarMovies: {0}"
+
+msgctxt "#30250"
+msgid "Remove from the StarMovies library: {0}?[CR]Ratings and watched marks stay there."
+msgstr "Retirar da biblioteca do StarMovies: {0}?[CR]As notas e os vistos ficam lá."
+
+msgctxt "#30251"
+msgid "choose among the {0} that Kodi does not have"
+msgstr "escolher entre os {0} que o Kodi não tem"
+
+msgctxt "#30252"
+msgid "Show again the {0} differences marked as right"
+msgstr "Voltar a mostrar as {0} diferenças marcadas como certas"
+
+msgctxt "#30253"
+msgid "No differences"
+msgstr "Não há diferenças"
+
+msgctxt "#30254"
+msgid "Director: {0}"
+msgstr "Realizador: {0}"

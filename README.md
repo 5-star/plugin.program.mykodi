@@ -7,7 +7,10 @@ Maintenance tools for Kodi, in one add-on (*Add-ons → Program add-ons → myKo
   BluRay/DVD folders) that the library does not have, e.g. movies the scraper did not recognise. Each one can be
   played, its folder opened or added to the library, identified or ignored. Samples, trailers, extras, specials (`Specials`,
   `Season 0`) and theme videos (`theme.mp4`) are always skipped, and so can small files.
-- **Identify** (on a video of that list): type the title (the name of the file comes filled in) and pick the movie or
+- **Videos in the library not in the sources**: movies, episodes and TV shows of the library whose file is gone, or that
+  are in a folder that is no longer a source. They can be removed from the library, all or some; no file is deleted. The
+  videos of a source that is off are not checked, and everything is looked at again before removing.
+- **Identify** (on a video of the first list): type the title (the name of the file comes filled in) and pick the movie or
   TV show among the results of IMDb (or TMDb, with an API key in the settings; with a TheTVDB API key, TheTVDB's TV
   shows are added), or type an IMDb / TMDb / TheTVDB id or link (`tt0133093`, `https://www.imdb.com/title/tt0133093/`,
   `https://www.themoviedb.org/movie/603`, `tmdb:tv:1396`, `https://thetvdb.com/series/81189`,
@@ -15,7 +18,23 @@ Maintenance tools for Kodi, in one add-on (*Add-ons → Program add-ons → myKo
   `https://thetvdb.com/?tab=series&id=N`, which both TV scrapers (TMDb and TheTVDB) read.
   An `.nfo` with that link is written next to the video (`movie.nfo` for a disc folder, `tvshow.nfo` in the show
   folder) and the folder is scanned: Kodi's scrapers use the link instead of guessing from the name.
-- **Duplicate movies**: movies that are in the library more than once (same id, or same title and year).
+- **Duplicate movies**: movies that are in the library more than once (same id, or same title and year). Each one
+  can be played, its folder opened, removed from the library (the file stays) or, with the Clean Remove add-on, deleted.
+- **Movies taken for another one**: movies whose title or year in Kodi do not match the name of their folder or file
+  (*Road, The (2009)* in the library as *College Road Trip*), the most doubtful first. Each item has the folder, the path, what
+  the library has and what TMDb (or IMDb, without a key) has for that name, with the ids of both. Take the proposed one,
+  choose another (same search as Identify, only movies), see the StarMovies page of both (with
+  the Star Movies add-on), play it, or say that it is right (not listed again while it keeps that id). The old `.nfo` is
+  put aside and Kodi gets the movie again from its link (an `.nfo` that is there only meanwhile). Then all that the folder had of the wrong movie (`.nfo`, pictures,
+  `.actors`, trailers) is deleted, never the video or the subtitles, and the new pictures are saved there; the list of
+  what goes is shown before. If Kodi does not get the movie nothing is deleted (the old files are kept as
+  `.mykodi-orig`). With the Clean Remove add-on, the movie can also be deleted from this list. Two movies with the same name and year cannot be told apart: for those, the same is in the
+  context menu of any movie (**myKodi: choose the right movie**). When the folder or the files do not have the title and the
+  year of the movie, it offers to rename them, and the movie keeps its watched state, resume point and date added.
+- **Differences between Kodi and StarMovies** (with the Star Movies add-on, 7.3.0 or later): titles that only one of them has;
+  two movies with the same name and year, where the length of the file tells which one is wrong; and files whose length is far
+  from the one of their movie. Each line has the title, id, director and length on both sides. Correct the movie in Kodi, remove
+  the title from the StarMovies library or put it there, see both pages, or say that it is right.
 - **Update / Clean the library**.
 - **TV shows without an episode guide**: shows added from an XML `tvshow.nfo` without `<episodeguide>` have no
   guide in the library, so Kodi never finds their new episodes (and, having failed once, does not look at the folder

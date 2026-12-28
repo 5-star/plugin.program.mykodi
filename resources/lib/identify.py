@@ -28,7 +28,7 @@ SEASON_FOLDER = re.compile(r'^(season|temporada|series|staffel|saison|s)[\s._-]*
 EPISODE = re.compile(r'[Ss]\d{1,2}[ ._-]*[Ee]\d{1,3}|\b\d{1,2}x\d{2,3}\b')
 # where a release name stops being the title
 CAST_COUNT = 2       # main actors shown next to each result
-CAST_LOOKUPS = 12    # results whose cast is asked for (TMDb / TheTVDB do not give it in the search)
+CAST_LOOKUPS = 20    # results whose cast is asked for (TMDb / TheTVDB do not give it in the search)
 NOISE_ONLY = re.compile(r'\b(2160p|1080p|720p|480p|4k|uhd|hdr|bluray|blu-ray|brrip|bdrip|'
                    r'web-?dl|webrip|hdtv|dvdrip|remux|x264|x265|h\.?264|h\.?265|hevc|xvid|proper|repack|extended|'
                    r'unrated|multi|dual)\b', re.IGNORECASE)
@@ -53,20 +53,20 @@ def _tmdb(path, key, params=None):
 
 
 def _with_cast(results, cast_of):
-    """Add the main actors to the labels of the first results; cast_of(result) asks for them, in parallel. A failed
-    lookup only leaves that result without actors."""
+    """Add the length, the director and the main actors to the labels of the first results; cast_of(result) asks for them, in
+    parallel: (directors, actors, minutes). A failed lookup only leaves that result without them."""
     def one(result):
         try:
             return cast_of(result)
         except Exception as exc:  # noqa: BLE001 - network or data: no actors for this one
             log('identify: cast of {0} not found: {1!r}'.format(result[1], exc))
-            return []
+            return [], [], 0
     first = results[:CAST_LOOKUPS]
     if not first:
         return results
     with ThreadPoolExecutor(max_workers=6) as pool:
         casts = list(pool.map(one, first))
-    return [_label_cast(result, cast) for result, cast in zip(first, casts)] + results[CAST_LOOKUPS:]
+    return [_label_cast(result, cast, directors, minutes) for result, (directors, cast, minutes) in zip(first, casts)] + results[CAST_LOOKUPS:]
 
 
 POSTERS = {}  # (source, id) -> cover picture of a search result, shown in the results list
@@ -83,12 +83,23 @@ def _two_lines(label):
     return title, rest.replace('[/COLOR]', '')
 
 
-def _label_cast(result, cast):
-    names = [n for n in cast if n][:CAST_COUNT]
-    if not names:
+def _tmdb_people(kind, ident, key):
+    """(directors, actors, minutes) of a title on TMDb, in one request. A TV show's "credits" are only its last season's: the whole show's cast, in
+    billing order, is aggregate_credits, and its directors are the ones of each episode, so they are left out."""
+    part = 'aggregate_credits' if kind == 'tv' else 'credits'
+    data = _tmdb('/{0}/{1}'.format(kind, ident), key, {'append_to_response': part})
+    credits = data.get(part) or {}
+    minutes = data.get('runtime') or (data.get('episode_run_time') or [0])[0]
+    directors = [] if kind == 'tv' else [c.get('name') for c in credits.get('crew') or [] if c.get('job') == 'Director']
+    return directors, [c.get('name') for c in credits.get('cast') or []], minutes
+
+
+def _label_cast(result, cast, directors=(), minutes=0):
+    names, directors = [n for n in cast if n][:CAST_COUNT], [n for n in directors if n][:CAST_COUNT]
+    if not names and not directors and not minutes:
         return result
     kind, ident, label, year, source = result
-    extra = ' - ' + ', '.join(names)
+    extra = ''.join(' - ' + part for part in ('{0} min'.format(minutes) if minutes else '', L(30254).format(', '.join(directors)) if directors else '', ', '.join(names)) if part)
     label = label[:-len('[/COLOR]')] + extra + '[/COLOR]' if label.endswith('[/COLOR]') else label + extra
     return kind, ident, label, year, source
 
@@ -175,9 +186,35 @@ def search_tmdb(title, key):
         found.append((kind, str(entry['id']), label, when, 'tmdb'))
         if entry.get('poster_path'):
             _poster('tmdb', entry['id'], 'https://image.tmdb.org/t/p/w154' + entry['poster_path'])
-    # a TV show's "credits" are only its last season's: the whole show's cast, in billing order, is aggregate_credits
-    return _with_cast(found, lambda r: [c.get('name') for c in (_tmdb('/{0}/{1}/{2}'.format(
-        r[0], r[1], 'aggregate_credits' if r[0] == 'tv' else 'credits'), key).get('cast') or [])])
+    return _with_cast(found, lambda r: _tmdb_people(r[0], r[1], key))
+
+
+def search_movies(title, year, key, cast=True):
+    """The movies only, the ones of that year asked for by themselves: a common title ("The Road") has too many."""
+    found = []
+    if key:
+        for params in ([{'year': year}] if year else []) + [{}]:
+            data = _tmdb('/search/movie', key, dict(params, query=title, include_adult='false'))
+            for entry in data.get('results', []):
+                when = (entry.get('release_date') or '')[:4]
+                found.append(('movie', str(entry['id']), '{0} ({1})  [COLOR grey]{2} - TMDb {3}[/COLOR]'.format(
+                    entry.get('title'), when or '?', L(30164), entry['id']), when, 'tmdb'))
+                if entry.get('poster_path'):
+                    _poster('tmdb', entry['id'], 'https://image.tmdb.org/t/p/w154' + entry['poster_path'])
+    else:
+        for text in (['{0} {1}'.format(title, year)] if year else []) + [title]:
+            found += [r for r in search_imdb(text) if r[0] == 'movie']
+    results, seen = [], set()
+    for result in sorted(found, key=lambda r: bool(year) and r[3] != year):  # the same year first
+        if result[1] not in seen:
+            seen.add(result[1])
+            results.append(result)
+    return results if not key or not cast else _with_cast(results, lambda r: _tmdb_people('movie', r[1], key))
+
+
+def imdb_of_tmdb(ident, key):
+    """The IMDb id of a TMDb movie, '' when it has none."""
+    return _tmdb('/movie/{0}/external_ids'.format(ident), key).get('imdb_id') or ''
 
 
 class TvdbError(Exception):
@@ -234,7 +271,7 @@ def search_tvdb(title, key, pin):
         label = '{0} ({1})  [COLOR grey]{2} - TheTVDB {3}[/COLOR]'.format(entry.get('name'), when or '?', L(30165), ident)
         found.append(('tv', ident, label, when, 'tvdb'))
         _poster('tvdb', ident, entry.get('thumbnail') or entry.get('image_url'))
-    return _with_cast(found, lambda r: _tvdb_cast(token, r[1]))
+    return _with_cast(found, lambda r: ([], _tvdb_cast(token, r[1]), 0))
 
 
 def tvdb_slug_id(slug, key, pin):
@@ -259,21 +296,26 @@ def _nfo_target(item, kind):
     return base + '.nfo', as_folder(item['folder'])
 
 
-def identify(item):
-    """Ask, write the .nfo and scan the folder; True when something was written."""
+def ask(text, movies_only=False, note=''):
+    """(source, id, kind, label) of the movie or TV show the user chooses, starting from a title; None when cancelled.
+    note: shown beside the heading of the results."""
     dialog = xbmcgui.Dialog()
-    title, year = guess(item)
-    text = dialog.input(L(30160), '{0} {1}'.format(title, year).strip())
+    text = dialog.input(L(30160), text)
     if not text or not text.strip():
-        return False
-    text = text.strip()
+        return None
+    text, label = text.strip(), ''
     choice = parse_id(text)
     if choice:
         source, ident, kind = choice
+        if movies_only:
+            if kind == 'tv':
+                dialog.ok(NAME, L(30162).format(text))
+                return None
+            kind = 'movie'
         if kind is None:  # an IMDb id or a bare TMDb number: movie or TV show?
             pick = dialog.select(L(30163), [L(30164), L(30165)])
             if pick < 0:
-                return False
+                return None
             kind = 'movie' if pick == 0 else 'tv'
     else:
         key = setting('tmdb_key').strip()
@@ -282,30 +324,33 @@ def identify(item):
         found_year = re.search(r'\s[(]?(19\d\d|20\d\d)[)]?$', text)
         words = text[:found_year.start()].strip() if found_year else text
         try:
-            results = search_tmdb(words, key) if key else search_imdb(words)
+            if movies_only:
+                results = search_movies(words, found_year.group(1) if found_year else '', key)
+            else:
+                results = search_tmdb(words, key) if key else search_imdb(words)
         except (HTTPError, URLError, OSError, ValueError) as exc:
             log('identify: search failed: {0!r}'.format(exc))
             dialog.ok(NAME, L(30161))
-            return False
-        if tvdb_key:  # the TV shows of TheTVDB after the others; a failure there does not lose the rest
+            return None
+        if tvdb_key and not movies_only:  # the TV shows of TheTVDB after the others; a failure there does not lose the rest
             try:
                 results += search_tvdb(words, tvdb_key, tvdb_pin)
             except (TvdbError, HTTPError, URLError, OSError, ValueError) as exc:
                 log('identify: TheTVDB search failed: {0!r}'.format(exc))
                 if not results:
                     dialog.ok(NAME, L(30174) if isinstance(exc, TvdbError) else L(30161))
-                    return False
+                    return None
         if found_year:  # the same year first
             results.sort(key=lambda r: r[3] != found_year.group(1))
         if not results:
             dialog.ok(NAME, L(30162).format(text))
-            return False
+            return None
         # myKodi's own window: the whole width of the screen and a selected line that can be read
-        pick = choose(L(30166).format(text), [_two_lines(r[2]) + (POSTERS.get((r[4], r[1]), ''),) for r in results],
+        pick = choose(L(30166).format(text) + ('  -  ' + note if note else ''), [_two_lines(r[2]) + (POSTERS.get((r[4], r[1]), ''),) for r in results],
                       thumbs=True)
         if pick < 0:
-            return False
-        kind, ident, _label, _year, source = results[pick]
+            return None
+        kind, ident, label, _year, source = results[pick]
 
     if source == 'tvdb-slug':
         # a name link: the number when there is a key (both TV scrapers take it); the TheTVDB scraper takes the name too
@@ -318,14 +363,28 @@ def identify(item):
                 log('identify: TheTVDB name {0} not found: {1!r}'.format(ident, exc))
         if number:
             source, ident = 'tvdb', number
+    return source, ident, kind, _two_lines(label)[0] or ident
+
+
+def link_of(source, ident, kind):
+    """The link Kodi's scrapers read in an .nfo."""
     if source == 'imdb':
-        link = 'https://www.imdb.com/title/{0}/'.format(ident)
-    elif source == 'tvdb':
-        link = 'https://thetvdb.com/?tab=series&id={0}'.format(ident)
-    elif source == 'tvdb-slug':
-        link = 'https://thetvdb.com/series/{0}'.format(ident)
-    else:
-        link = 'https://www.themoviedb.org/{0}/{1}'.format(kind, ident)
+        return 'https://www.imdb.com/title/{0}/'.format(ident)
+    if source == 'tvdb':
+        return 'https://thetvdb.com/?tab=series&id={0}'.format(ident)
+    if source == 'tvdb-slug':
+        return 'https://thetvdb.com/series/{0}'.format(ident)
+    return 'https://www.themoviedb.org/{0}/{1}'.format(kind, ident)
+
+
+def identify(item):
+    """Ask, write the .nfo and scan the folder; True when something was written."""
+    dialog = xbmcgui.Dialog()
+    chosen = ask('{0} {1}'.format(*guess(item)).strip())
+    if not chosen:
+        return False
+    source, ident, kind, _label = chosen
+    link = link_of(source, ident, kind)
     nfo, folder = _nfo_target(item, kind)
     if xbmcvfs.exists(nfo):
         if not dialog.yesno(NAME, L(30167).format(nfo)):

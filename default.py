@@ -12,9 +12,12 @@ sys.path.insert(0, os.path.join(xbmcaddon.Addon().getAddonInfo('path'), 'resourc
 
 import browse  # noqa: E402
 import cleanup  # noqa: E402
+import differences  # noqa: E402
 import identify  # noqa: E402
 import library  # noqa: E402
 import logview  # noqa: E402
+import orphans  # noqa: E402
+import rematch  # noqa: E402
 import subtitles  # noqa: E402
 import sync  # noqa: E402
 from common import ADDON, L  # noqa: E402
@@ -61,7 +64,10 @@ def main_menu():
 
 def library_menu():
     add(L(30020), 'unrecognised', folder=False, icon='DefaultVideo.png')
+    add(L(30222), 'orphans', folder=False, icon='DefaultVideo.png')
     add(L(30021), 'duplicates', folder=False, icon='DefaultMovies.png')
+    add(L(30192), 'wrong', folder=False, icon='DefaultMovies.png')
+    add(L(30234), 'differences', folder=False, icon='DefaultMovies.png')
     add(L(30182), 'guides', folder=False, icon='DefaultTVShows.png')
     add(L(30022), 'scan', folder=False, icon='DefaultAddonsUpdates.png')
     add(L(30023), 'clean', folder=False, icon='DefaultAddonService.png')
@@ -85,7 +91,10 @@ ROUTES = {
     'cleanup': cleanup_menu,
     'sync': sync_menu,
     'unrecognised': browse.unrecognised,
+    'orphans': orphans.not_in_sources,
     'duplicates': browse.duplicates,
+    'wrong': rematch.wrong_movies,
+    'differences': differences.differences,
     'guides': browse.guides,
     'test_tmdb': identify.test_tmdb,
     'test_tvdb': identify.test_tvdb,

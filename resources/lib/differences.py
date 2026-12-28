@@ -1,0 +1,297 @@
+# -*- coding: utf-8 -*-
+"""Differences between the movies and TV shows of Kodi and the library of the StarMovies site, and how to solve each one.
+
+- a title of the site that Kodi does not have. When Kodi has another one with that name and year, one of the two is wrong:
+  the length of the file tells which;
+- a title of Kodi that the site does not have;
+- a file whose length is far from the one of the movie Kodi took it for (another movie with the same name and year, another
+  cut, or a file that is not complete).
+
+The site is only reached through the Star Movies add-on, which has the key: it writes its library to a file and makes the
+changes."""
+import json
+import time
+
+import xbmc
+import xbmcgui
+import xbmcvfs
+
+import library
+import rematch
+from common import L, NAME, RpcError, basename, load_json, log, notify, parent, rpc, save_json
+from listwindow import choose
+
+IGNORED = 'differences_ignored.json'
+SITE_FILE = 'special://profile/addon_data/{0}/site_library.json'.format(rematch.STARMOVIES)
+FAR_MINUTES, FAR_SHARE = 15, 0.15  # both: how far the length of a file has to be from the one of the movie
+PAL = 0.96  # a film at 25 frames per second is 4% shorter
+# what a line is, in the order of the list: (colour, string)
+KINDS = {'kodi': ('orange', 30238), 'ask': ('yellow', 30239), 'time': ('yellow', 30240), 'site': ('lightskyblue', 30241),
+         'absent': ('lightskyblue', 30242), 'unsent': ('lightgreen', 30243)}
+ORDER = list(KINDS)
+
+
+# ------------------------------------------------------------------ the site, through its add-on
+def _site(query):
+    """Ask something of the Star Movies add-on; True when it was done. What went wrong is shown."""
+    home, name = xbmcgui.Window(10000), rematch.STATE + '.answer'
+    home.setProperty(name, '?')
+    rematch._other_addon('RunPlugin(plugin://{0}/?{1}&state={2})'.format(rematch.STARMOVIES, query, rematch.STATE), 30209)
+    answer = home.getProperty(name)
+    home.clearProperty(name)
+    if answer and answer != '?':  # '?': it did not run, already said
+        xbmcgui.Dialog().ok(NAME, 'StarMovies: {0}'.format(answer))
+    return not answer
+
+
+def _site_library():
+    bar = xbmcgui.DialogProgressBG()
+    bar.create(NAME, L(30235))
+    try:
+        if not _site('action=library_export'):
+            return None
+        with open(xbmcvfs.translatePath(SITE_FILE), encoding='utf-8') as handle:
+            return json.load(handle)
+    except (OSError, ValueError) as exc:
+        xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
+        return None
+    finally:
+        bar.close()
+
+
+# ------------------------------------------------------------------ comparing
+def _minutes(item):
+    """The length of the file; a TV show and nothing have none."""
+    return rematch.file_minutes(item) if item.get('streamdetails') else 0
+
+
+def _off(minutes, runtime):
+    return min(abs(minutes - runtime), abs(minutes - runtime * PAL))
+
+
+def _far(minutes, runtime):
+    off = _off(minutes, runtime)
+    return off > FAR_MINUTES and off > FAR_SHARE * runtime
+
+
+def _judge(minutes, site, kodi):
+    """Which one is wrong, by the length of the file and of the two movies: 'kodi', 'site', or 'ask' when it cannot tell."""
+    if not minutes:  # a short film with the name of a feature
+        return 'site' if 0 < site < 40 <= kodi else 'ask'
+    if site and kodi:
+        if _off(minutes, site) + 5 < _off(minutes, kodi) and not _far(minutes, site):
+            return 'kodi'
+        if _off(minutes, kodi) + 5 < _off(minutes, site) and not _far(minutes, kodi):
+            return 'site'
+        return 'ask'
+    return 'site' if site and _far(minutes, site) else 'ask'
+
+
+def _imdb(item):
+    return str((item.get('uniqueid') or {}).get('imdb') or '')
+
+
+def _names(item, tv):
+    """[(words, year)] of a title in Kodi: its own and the ones of the folder and the file."""
+    names = [(rematch._words(title), item.get('year') or 0) for title in (item.get('title'), item.get('originaltitle')) if title]
+    if not tv:
+        names += [(rematch._words(title), int(year or 0) or item.get('year') or 0) for title, year in rematch.names_of(item['file'])]
+    return names
+
+
+def _twin(title, known, runtime):
+    """The title of Kodi with the name and year of that one of the site: the same words first, then the closest length."""
+    words, found = rematch._words(title['title']), []
+    for item, names in known:
+        near = [other for other, year in names if other and (not year or not title['year'] or abs(year - title['year']) <= 1)]
+        if any(rematch._same_title(other, words) for other in near):
+            exact = any(sorted(other) == sorted(words) for other in near)
+            found.append((not exact, _off(_minutes(item), title['runtime']) if runtime and title['runtime'] else 0, len(found), item))
+    return min(found)[3] if found else None
+
+
+def compare(site, movies, shows):
+    """[{'what', 'kind': movies or shows, 'title': of the site, 'movie': of Kodi, 'key': to ignore it}]"""
+    rows, paired = [], set()
+    right = load_json(rematch.RIGHT, {})
+    by_id = {title['id']: title for title in site['movies']}
+    for kind, items in (('movies', movies), ('shows', shows)):
+        ids = set(_imdb(item) for item in items)
+        there = set(title['id'] for title in site[kind])
+        known = [(item, _names(item, kind == 'shows')) for item in items]
+        for title in site[kind]:
+            if title['id'] in ids:
+                continue
+            twin = _twin(title, known, kind == 'movies')
+            what = 'absent'
+            if twin:
+                what = 'ask'
+                if kind == 'movies':
+                    what = _judge(_minutes(twin), title['runtime'], (by_id.get(_imdb(twin)) or {}).get('runtime') or 0)
+                    paired.add(twin['file'])
+            rows.append({'what': what, 'kind': kind, 'title': title, 'movie': twin, 'key': 'site:' + title['id']})
+        for item in items:
+            if _imdb(item) not in there and item['file'] not in paired:
+                rows.append({'what': 'unsent', 'kind': kind, 'title': None, 'movie': item, 'key': 'kodi:' + (_imdb(item) or item['file'])})
+    for movie in movies:
+        title, minutes = by_id.get(_imdb(movie)), _minutes(movie)
+        if title and title['runtime'] and minutes and movie['file'] not in paired and _far(minutes, title['runtime']) \
+                and right.get(movie['file']) != rematch._id(movie):
+            rows.append({'what': 'time', 'kind': 'movies', 'title': None, 'movie': movie,
+                         'key': 'time:{0}|{1}'.format(movie['file'], title['id'])})
+    ignored = set(load_json(IGNORED, []))
+    rows = [row for row in rows if row['key'] not in ignored]
+    for row in rows:
+        row['known'] = by_id.get(_imdb(row['movie'] or {})) if row['kind'] == 'movies' else None  # what the site says of Kodi's
+        row['minutes'] = _minutes(row['movie'] or {})
+    rows.sort(key=lambda row: (ORDER.index(row['what']), _heading(row).casefold()))
+    return rows
+
+
+def check():
+    """The rows, or None."""
+    if not xbmc.getCondVisibility('System.AddonIsEnabled({0})'.format(rematch.STARMOVIES)):
+        xbmcgui.Dialog().ok(NAME, L(30236))
+        return None
+    site = _site_library()
+    if not site:
+        return None
+    try:
+        movies = (rpc('VideoLibrary.GetMovies', {'properties': rematch.PROPERTIES + ['director', 'streamdetails']}) or {}).get('movies', [])
+        shows = (rpc('VideoLibrary.GetTVShows', {'properties': ['title', 'originaltitle', 'year', 'uniqueid', 'file']}) or {}).get('tvshows', [])
+    except RpcError as exc:
+        xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
+        return None
+    movies = [movie for movie in movies if movie.get('file') and not movie['file'].startswith('plugin://')]
+    rows = compare(site, movies, [show for show in shows if show.get('file')])
+    log('differences: {0}'.format(', '.join('{0} {1}'.format(sum(row['what'] == what for row in rows), what) for what in ORDER)))
+    return rows
+
+
+# ------------------------------------------------------------------ the list
+def _heading(row):
+    """The folder in Kodi, else the title of the site."""
+    if not row['movie']:
+        return rematch._title(row['title'])
+    path = rematch._first_file(row['movie']['file'])
+    return basename(path if row['kind'] == 'shows' else parent(path))
+
+
+def _about(title, ident, who, minutes):
+    return ' · '.join(part for part in ('{0}  [{1}]'.format(title, ident or L(30204)), who, '{0} min'.format(minutes) if minutes else '') if part)
+
+
+def _lines(row):
+    colour, text = KINDS[row['what']]
+    movie, title = row['movie'], row['title'] or row['known']
+    first = '{0}  [COLOR {1}]{2}[/COLOR]'.format(_heading(row), colour, L(text))
+    if row['minutes']:
+        first += '  [COLOR grey]{0}[/COLOR]'.format(L(30244).format(row['minutes']))
+    kodi = site = '[COLOR grey]{0}[/COLOR]'.format(L(30245))
+    if movie:
+        # the length the movie should have: Kodi only has the one of the file
+        kodi = _about(rematch._title(movie), _imdb(movie), ', '.join((movie.get('director') or [])[:2]), (row['known'] or {}).get('runtime'))
+    if title:
+        site = _about(rematch._title(title), title['id'], title.get('by'), title.get('runtime'))
+    return first, '[COLOR orange]Kodi:[/COLOR] {0}'.format(kodi), '[COLOR lightgreen]StarMovies:[/COLOR] {0}'.format(site)
+
+
+def _ignore(row):
+    save_json(IGNORED, sorted(set(load_json(IGNORED, [])) | {row['key']}))
+
+
+def _drop(rows):
+    """Take titles out of the library of the site; the ones that went."""
+    gone = []
+    for row in rows:
+        if not _site('action=library_set&kind={0}&imdb={1}&keep=0'.format(row['kind'], row['title']['id'])):
+            break  # the others would most likely fail too
+        gone.append(row)
+    if gone:
+        notify(L(30249).format(len(gone)))
+    return gone
+
+
+def _drop_some(rows):
+    """Choose which ones; only the ones that seem wrong come marked."""
+    labels = ['{0} [{1}]  [COLOR grey]{2}[/COLOR]'.format(rematch._title(row['title']), row['title']['id'], L(KINDS[row['what']][1])) for row in rows]
+    picked = xbmcgui.Dialog().multiselect(L(30246), labels, preselect=[i for i, row in enumerate(rows) if row['what'] == 'site'])
+    if not picked or not xbmcgui.Dialog().yesno(NAME, L(30250).format(len(picked))):
+        return []
+    return _drop([rows[i] for i in picked])
+
+
+def _solve(row):
+    """The menu of a line. The lines that are settled; None to close the window."""
+    movie, title = row['movie'], row['title']
+    film = movie if row['kind'] == 'movies' else None
+    actions = []
+    if film and title:
+        actions.append(('correct', L(30207).format('{0}  [{1}]'.format(rematch._title(title), title['id']))))
+    if film:
+        actions.append(('choose', L(30194)))
+    if title:
+        actions.append(('drop', L(30247)))
+    elif row['what'] == 'unsent' and _imdb(movie):
+        actions.append(('add', L(30248)))
+    films = [('Kodi', movie, _imdb(movie or {})), ('StarMovies', title, (title or {}).get('id'))]
+    actions += [(('info', imdb), L(30208).format(side, rematch._title(item))) for side, item, imdb in films if item and imdb]
+    if film:
+        actions.append(('play', L(30171)))
+    actions.append(('ignore', L(30195)))
+    if film and xbmc.getCondVisibility('System.AddonIsEnabled({0})'.format(rematch.CLEAN_REMOVE)):
+        actions.append(('remove', L(30210)))
+    pick = xbmcgui.Dialog().contextmenu([label for _action, label in actions])
+    action = actions[pick][0] if pick >= 0 else ''
+    if action in ('correct', 'choose'):
+        proposal = {'title': rematch._title(title), 'ids': {'imdb': title['id']}} if action == 'correct' else None
+        return [row] if rematch._choose_right(film, proposal) else []
+    if action == 'drop':
+        return _drop([row]) if xbmcgui.Dialog().yesno(NAME, '{0}[CR]{1}'.format(rematch._title(title), L(30250).format(1))) else []
+    if action == 'add':
+        return [row] if _site('action=library_set&kind={0}&imdb={1}&keep=1'.format(row['kind'], _imdb(movie))) else []
+    if action == 'play':
+        xbmc.Player().play(movie['file'])
+        return None
+    if action == 'ignore':
+        _ignore(row)
+        return [row]
+    if action == 'remove':
+        return [row] if rematch._clean_remove(film) else []
+    if action:
+        rematch._starmovies_info(action[1])
+    return []
+
+
+def differences():
+    """The list; the window comes back after each action."""
+    rows, position = check(), 0
+    when = time.strftime('%Y-%m-%d %H:%M')
+    while rows is not None:
+        lines = [('check', ('[B]{0}[/B]'.format(L(30024)), L(30237).format(when), ''))]
+        extra = [row for row in rows if row['title']]
+        if extra:
+            lines.append(('drop', ('[B]{0}[/B]'.format(L(30246)), L(30251).format(len(extra)), '')))
+        ignored = load_json(IGNORED, [])
+        if ignored:
+            lines.append(('unignore', (L(30252).format(len(ignored)), '', '')))
+        if not rows:
+            lines.append(('none', ('[COLOR grey]{0}[/COLOR]'.format(L(30253)), '', '')))
+        lines += [(row, _lines(row)) for row in rows]
+        choice = choose('{0} ({1})'.format(L(30234), len(rows)), [line for _what, line in lines], min(position, len(lines) - 1), lines=True)
+        if choice < 0:
+            return
+        position, what = choice, lines[choice][0]
+        if what in ('check', 'unignore'):
+            if what == 'unignore':
+                save_json(IGNORED, [])
+            again = check()
+            if again is not None:
+                rows, when = again, time.strftime('%Y-%m-%d %H:%M')
+            continue
+        if what == 'none':
+            continue
+        settled = _drop_some(extra) if what == 'drop' else _solve(what)
+        if settled is None:
+            return
+        rows = [row for row in rows if not any(row is other for other in settled)]

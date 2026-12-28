@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.program.mykodi" name="myKodi" version="1.0.4" provider-name="Luis Rodrigues">
+<addon id="plugin.program.mykodi" name="myKodi" version="1.1.0" provider-name="Luis Rodrigues">
   <requires>
     <import addon="xbmc.python" version="3.0.1"/>
   </requires>
@@ -12,17 +12,29 @@
         <label>30190</label>
         <visible>String.IsEqual(ListItem.DBTYPE,movie) | String.IsEqual(ListItem.DBTYPE,episode)</visible>
       </item>
+      <item library="context_rematch.py">
+        <label>30199</label>
+        <visible>String.IsEqual(ListItem.DBTYPE,movie) + !String.IsEmpty(ListItem.DBID)</visible>
+      </item>
     </menu>
   </extension>
   <extension point="xbmc.addon.metadata">
     <summary lang="en_GB">Maintenance tools for Kodi</summary>
     <summary lang="pt_PT">Ferramentas de manutenção do Kodi</summary>
-    <description lang="en_GB">Kodi maintenance in one place: videos in the sources that the library did not recognise, duplicate movies, library update and clean, thumbnail and package clean-up, subtitle timing (move or sync with what is being said, drift included), settings, add-ons and add-on data passed from one Kodi to another with a code and the errors of Kodi's log.</description>
-    <description lang="pt_PT">A manutenção do Kodi num só sítio: vídeos das fontes que a biblioteca não reconheceu, filmes repetidos, atualizar e limpar a biblioteca, limpeza de miniaturas e pacotes, acerto de legendas (mover ou sincronizar com o que está a ser dito, incluindo legendas que se atrasam), definições, add-ons e dados dos add-ons passados de um Kodi para outro com um código e os erros do log do Kodi.</description>
+    <description lang="en_GB">Kodi maintenance in one place: videos in the sources that the library did not recognise, duplicate movies, movies taken for another one, library update and clean, thumbnail and package clean-up, subtitle timing (move or sync with what is being said, drift included), settings, add-ons and add-on data passed from one Kodi to another with a code and the errors of Kodi's log.</description>
+    <description lang="pt_PT">A manutenção do Kodi num só sítio: vídeos das fontes que a biblioteca não reconheceu, filmes repetidos, filmes trocados por outros, atualizar e limpar a biblioteca, limpeza de miniaturas e pacotes, acerto de legendas (mover ou sincronizar com o que está a ser dito, incluindo legendas que se atrasam), definições, add-ons e dados dos add-ons passados de um Kodi para outro com um código e os erros do log do Kodi.</description>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <source>https://github.com/5-star/plugin.program.mykodi</source>
-    <news>1.0.4
+    <news>1.1.0
+- Library: movies that Kodi seems to have taken for another one (the name or the year of the folder and file do not match), with the title and ids in Kodi and in TMDb / IMDb, to choose the right one; what the folder has of the wrong one (.nfo, pictures, actors, trailers) is replaced, never the video or the subtitles; with Star Movies, the pages of both; with Clean Remove, delete the movie
+- Library: videos in the library that are not in the sources (the file is gone, or its folder is no longer a source), to remove them from the library
+- Library: differences between Kodi and StarMovies (with that add-on), also movies taken for another one with the same name and year, by the length of the file, and how to solve each one
+- Results of a movie search: the director and the length too (with a TMDb key), and the length of the file to compare
+- Duplicate movies: remove one from the library, or delete it with Clean Remove
+- Context menu of a movie: choose the right movie, also when nothing in the name tells it is wrong; the folder and the files can be renamed after it
+
+1.0.4
 - Videos not in the library: the same on local disks and on shares (smb://, nfs://, \\server\share), also when one side has the user:password@ or %-escapes in the path and the other not; the .nomedia check stops at the share
 
 1.0.3

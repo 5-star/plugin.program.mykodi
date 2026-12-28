@@ -5,10 +5,12 @@ import time
 
 import xbmc
 import xbmcgui
+import xbmcvfs
 
 import identify
 import library
-from common import L, NAME, basename
+import rematch
+from common import L, NAME, RpcError, basename, log, notify, rpc
 from listwindow import choose
 
 
@@ -137,10 +139,36 @@ def duplicates():
         if choice == 0 or not movies:  # check again, or the "none" line
             continue
         movie = movies[choice - 1]
-        pick = xbmcgui.Dialog().contextmenu([L(30171), L(30031)])
-        if pick == 0:
+        actions = [('play', L(30171)), ('open', L(30031)), ('remove', L(30229))]
+        if xbmc.getCondVisibility('System.AddonIsEnabled({0})'.format(rematch.CLEAN_REMOVE)):
+            actions.append(('clean', L(30210)))
+        pick = xbmcgui.Dialog().contextmenu([label for _action, label in actions])
+        action = actions[pick][0] if pick >= 0 else ''
+        if action == 'play':
             xbmc.Player().play(movie.get('file'))
             return
-        if pick == 1:
+        if action == 'open':
             _open(library.folder_of(movie.get('file') or ''))
             return
+        if action == 'remove':
+            _remove_from_library(movie)
+        elif action == 'clean':
+            rematch._clean_remove(movie)
+
+
+def _remove_from_library(movie):
+    """Only the entry of the library; the file stays, and then Kodi adds it again at the next update."""
+    title = '{0} ({1})'.format(movie.get('title') or movie.get('label'), movie.get('year') or '?')
+    path = movie.get('file') or ''
+    text = '{0}[CR]{1}'.format(L(30232).format('[B]{0}[/B]'.format(title)), path)
+    if all(xbmcvfs.exists(part) for part in library._split_stack(path)):
+        text += '[CR][COLOR orange]{0}[/COLOR]'.format(L(30233))
+    if not xbmcgui.Dialog().yesno(NAME, text):
+        return
+    try:
+        rpc('VideoLibrary.RemoveMovie', {'movieid': movie['movieid']})
+    except RpcError as exc:
+        xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
+        return
+    log('duplicates: {0} removed from the library'.format(path))
+    notify(L(30230).format(title))
