@@ -47,6 +47,30 @@ def _base():
     return as_folder(join(chosen, SUBFOLDER)) if chosen else ''
 
 
+def _shown(text):
+    """Without the user and password that the address of a share may have (smb://user:password@server/share/)."""
+    return re.sub(r'://[^/]*@', '://', text)
+
+
+def show_folder():
+    """Keep the line of the settings with the folder in use; it is written only when it changed."""
+    shown = _shown(_setting('central_folder').strip())
+    if _setting('central_shown') != shown:
+        xbmcaddon.Addon(ADDON_ID).setSetting('central_shown', shown)
+
+
+def choose_folder():
+    """The line of the folder in the settings, which closed to come here: choose it and go back to them."""
+    current = _setting('central_folder')
+    chosen = xbmcgui.Dialog().browse(3, L(30267), '', '', False, False, current)
+    if chosen and chosen != current:
+        xbmcaddon.Addon(ADDON_ID).setSetting('central_folder', chosen)
+    show_folder()
+    xbmc.executebuiltin('Addon.OpenSettings({0})'.format(ADDON_ID))
+    xbmc.sleep(500)
+    xbmc.executebuiltin('SetFocus(-99)')  # the second category
+
+
 def is_reference():
     return _setting('central_reference') == 'true'
 
@@ -319,8 +343,8 @@ def _chosen(dialog):
 
 
 def _tell(dialog, exc):
-    log('central: {0}'.format(exc), xbmc.LOGWARNING)
-    dialog.ok(NAME, L(30272).format(_setting('central_folder')))
+    log('central: {0}'.format(_shown(str(exc))), xbmc.LOGWARNING)
+    dialog.ok(NAME, L(30272).format(_shown(_setting('central_folder'))))
 
 
 # ------------------------------------------------------------------ the others: from the folder

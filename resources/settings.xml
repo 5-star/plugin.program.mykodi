@@ -1,17 +1,113 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<settings>
-  <category label="30120">
-    <setting id="tmdb_key" type="text" label="30172" default="" option="hidden"/>
-    <setting id="tmdb_test" type="action" label="30183" action="RunPlugin(plugin://plugin.program.mykodi/?action=test_tmdb)" option="close"/>
-    <setting id="tvdb_key" type="text" label="30173" default="" option="hidden"/>
-    <setting id="tvdb_pin" type="text" label="30175" default="" option="hidden"/>
-    <setting id="tvdb_test" type="action" label="30184" action="RunPlugin(plugin://plugin.program.mykodi/?action=test_tvdb)" option="close"/>
-    <setting id="remove_gone" type="bool" label="30255" default="true"/>
-    <setting id="min_size_mb" type="number" label="30122" default="0"/>
-    <setting id="thumb_days" type="number" label="30123" default="90"/>
-  </category>
-  <category label="30266">
-    <setting id="central_folder" type="folder" label="30267" default="" option="writeable"/>
-    <setting id="central_reference" type="bool" label="30268" default="false"/>
-  </category>
+<settings version="1">
+  <section id="plugin.program.mykodi">
+    <category id="general" label="30120" help="">
+      <group id="general">
+        <setting id="tmdb_key" type="string" label="30172" help="">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string">
+            <heading>30172</heading>
+            <hidden>true</hidden>
+          </control>
+        </setting>
+        <setting id="tmdb_test" type="action" label="30183" help="">
+          <level>0</level>
+          <data>RunPlugin(plugin://plugin.program.mykodi/?action=test_tmdb)</data>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="button" format="action">
+            <close>true</close>
+          </control>
+        </setting>
+        <setting id="tvdb_key" type="string" label="30173" help="">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string">
+            <heading>30173</heading>
+            <hidden>true</hidden>
+          </control>
+        </setting>
+        <setting id="tvdb_pin" type="string" label="30175" help="">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string">
+            <heading>30175</heading>
+            <hidden>true</hidden>
+          </control>
+        </setting>
+        <setting id="tvdb_test" type="action" label="30184" help="">
+          <level>0</level>
+          <data>RunPlugin(plugin://plugin.program.mykodi/?action=test_tvdb)</data>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="button" format="action">
+            <close>true</close>
+          </control>
+        </setting>
+        <setting id="remove_gone" type="boolean" label="30255" help="">
+          <level>0</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="min_size_mb" type="integer" label="30122" help="">
+          <level>0</level>
+          <default>0</default>
+          <control type="edit" format="integer">
+            <heading>30122</heading>
+          </control>
+        </setting>
+        <setting id="thumb_days" type="integer" label="30123" help="">
+          <level>0</level>
+          <default>90</default>
+          <control type="edit" format="integer">
+            <heading>30123</heading>
+          </control>
+        </setting>
+      </group>
+    </category>
+    <category id="central" label="30266" help="">
+      <group id="central">
+        <!-- A folder setting of Kodi cuts the path at 30 characters: this one shows it whole (without user and password), and
+             choosing the folder is done by the add-on, which keeps it in central_folder -->
+        <setting id="central_shown" type="string" label="30267" help="">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="button" format="action">
+            <data>RunPlugin(plugin://plugin.program.mykodi/?action=central_folder)</data>
+            <close>true</close>
+          </control>
+        </setting>
+        <setting id="central_folder" type="string" label="30267" help="">
+          <level>4</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string">
+            <heading>30267</heading>
+          </control>
+        </setting>
+        <setting id="central_reference" type="boolean" label="30268" help="">
+          <level>0</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+      </group>
+    </category>
+  </section>
 </settings>

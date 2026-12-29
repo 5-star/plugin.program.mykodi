@@ -116,6 +116,7 @@ ROUTES = {
     'receive': sync.receive,
     'central_get': central.get,
     'central_copy': central.copy,
+    'central_folder': central.choose_folder,
     'log': logview.errors,
     'settings': ADDON.openSettings,
     'none': lambda: None,
