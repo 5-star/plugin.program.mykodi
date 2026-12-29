@@ -37,6 +37,7 @@ NOT_OFFERED = {'guisettings.xml', 'recentlyplayed.xml', 'rssfeeds.xml'}
 SKIP_PARTS = {'.git', '.github', '.claude', '__pycache__', '.idea', '.vscode'}
 CHOICES = 'sync_choices.json'
 SKIN = 'lookandfeel.skin'
+BY_HAND = 'by_hand'  # files that go over the ones of an add-on, only in the central folder
 FORMAT = 1
 
 
@@ -304,6 +305,8 @@ def choose_and_apply(archive, manifest):
         options.append(('addons', L(30140)))
     if any(i.get('data') for i in sent.values()):
         options.append(('addon_data', L(30141)))
+    if any(i.get(BY_HAND) for i in sent.values()):
+        options.append((BY_HAND, L(30283)))
     if not options:
         dialog.ok(NAME, L(30152))
         return
@@ -316,14 +319,16 @@ def choose_and_apply(archive, manifest):
     chosen = [options[i][0] for i in chosen]
 
     addons = []
-    if 'addons' in chosen or 'addon_data' in chosen:
+    if 'addons' in chosen or 'addon_data' in chosen or BY_HAND in chosen:
         offered = sorted(((a, i) for a, i in sent.items()
-                          if ('addons' in chosen and i.get('code')) or ('addon_data' in chosen and i.get('data'))),
+                          if ('addons' in chosen and i.get('code')) or ('addon_data' in chosen and i.get('data')) or
+                          (BY_HAND in chosen and i.get(BY_HAND))),
                          key=lambda x: (x[1].get('name') or x[0]).lower())
         labels = []
         for addon_id, info in offered:
             flags = [L(30150)] if 'addons' in chosen and info.get('code') else []
             flags += [L(30151)] if 'addon_data' in chosen and info.get('data') else []
+            flags += [L(30284).format(len(info[BY_HAND]))] if BY_HAND in chosen and info.get(BY_HAND) else []
             labels.append('{0}  [COLOR grey]{1} - {2}[/COLOR]'.format(info.get('name') or addon_id, addon_id, ', '.join(flags)))
         picked = dialog.multiselect(L(30091), labels, preselect=list(range(len(offered))))
         if picked is None:
@@ -351,6 +356,8 @@ def choose_and_apply(archive, manifest):
     dialog.ok(NAME, message)
     if (files or code_done or data_done) and dialog.yesno(NAME, L(30096)):
         xbmc.executebuiltin('RestartApp')
+    elif BY_HAND in chosen and any(a == xbmc.getSkinDir() and sent[a].get(BY_HAND) for a in addons):
+        xbmc.executebuiltin('ReloadSkin()')
 
 
 def _members(archive, prefix):
@@ -418,6 +425,19 @@ def _apply(archive, chosen, addons, sent, progress):
                 except OSError as exc:
                     log('receive: add-on {0} not written: {1!r}'.format(addon_id, exc), xbmc.LOGWARNING)
                     failed.append(addon_id)
+        if BY_HAND in chosen and sent[addon_id].get(BY_HAND) and addon_id not in linked:
+            folder = os.path.join(home, addon_id)
+            try:
+                if not os.path.isfile(os.path.join(folder, 'addon.xml')):
+                    raise OSError('not installed')
+                for name, rel in _members(archive, '{0}/{1}/'.format(BY_HAND, addon_id)):
+                    data = archive.read(name)
+                    _keep(os.path.join(folder, *rel.split('/')), os.path.join(backup, 'addons', addon_id, *rel.split('/')))
+                    _write(os.path.join(folder, *rel.split('/')), data)
+                    files += 1
+            except OSError as exc:
+                log('receive: files over {0} not written: {1!r}'.format(addon_id, exc), xbmc.LOGWARNING)
+                failed.append(addon_id)
         if 'addon_data' in chosen and sent[addon_id].get('data'):
             folder = _addon_data(addon_id)
             try:

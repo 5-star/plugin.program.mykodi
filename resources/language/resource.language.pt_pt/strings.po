@@ -822,3 +822,11 @@ msgstr "Definições centralizadas"
 msgctxt "#30282"
 msgid "One to one, with a code"
 msgstr "De um para um, com código"
+
+msgctxt "#30283"
+msgid "Files over the ones of the add-ons (changed by hand)"
+msgstr "Ficheiros por cima dos add-ons (alterados à mão)"
+
+msgctxt "#30284"
+msgid "{0} files over it"
+msgstr "{0} ficheiros por cima"

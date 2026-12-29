@@ -72,7 +72,7 @@ folder that is a link (an add-on being developed) is never replaced, and the fil
 folder in the add-on's data.
 
 ### Centralised settings
-The same without codes: in the settings of myKodi of each Kodi, choose the same folder of the network (*Central settings* > *Settings folder*).
+The same without codes: in the settings of myKodi of each Kodi, choose the same folder of the network, one only for this (*Central settings* > *Settings folder*).
 - In **one** of them turn on *This Kodi is the reference*. *Settings between Kodis* > **Copy the add-ons and settings of this Kodi
   to the central folder** copies what changed since the last time: add-ons installed, updated or removed, the settings of Kodi and
   of the add-ons, the configuration files and the keymaps. When the folder has the ones of another Kodi, it asks before replacing them.
@@ -82,6 +82,9 @@ The same without codes: in the settings of myKodi of each Kodi, choose the same 
   removed from the reference stays.
 - Of the data of the add-ons only the settings go (and the menus of the skin). `passwords.xml` never goes. Add-ons made for each
   kind of device (`inputstream.adaptive`, for instance) are not copied: Kodi installs them from its repositories.
+- Files of an add-on changed by hand (of a skin, for instance): put them in the central folder, in a folder with the id of the add-on
+  and the same path (`skin.name/1080i/View.xml`). The others get them over the ones of the add-on, also when it has the same version,
+  and the ones replaced are kept in the backup folder. If the add-on is updated later, get them again.
 - The settings have keys and passwords as they are: only who may see them should be able to open the folder.
 
 ## Errors in Kodi's log

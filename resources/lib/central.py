@@ -7,7 +7,8 @@ about these changes, and looking for them all the time is not worth it. The othe
 what is different from theirs, and choose what to apply (sync does it, as with a code).
 
 In the folder: manifest.json (what there is, written at the end), kodi_settings.json, userdata/, addons/<id>.zip and
-addon_data/<id>/. Of the data of an add-on only its settings go: the rest is caches and what belongs to each Kodi."""
+addon_data/<id>/. Of the data of an add-on only its settings go: the rest is caches and what belongs to each Kodi. What the
+user puts by hand in <id>/ (the changed files of a skin, for instance) goes over the files of that add-on in the others."""
 import hashlib
 import json
 import os
@@ -25,11 +26,11 @@ import sync
 from common import (ADDON, ADDON_ID, L, NAME, RpcError, as_folder, join, load_json, log, parent, profile, read_bytes, rpc,
                     save_json, translate, write_bytes)
 
-SUBFOLDER = 'myKodi'
 MANIFEST = 'manifest.json'
 STATE = 'central.json'
 # Beyond settings.xml, what is a choice of the user (the menus of the skin)
 MORE_DATA = {'script.skinshortcuts': ('.data.xml', '.properties')}
+OWN_FOLDERS = {'userdata', 'addons', 'addon_data'}  # any other one there may be of an add-on, see _by_hand
 BINARIES = ('.dll', '.so', '.dylib', '.pyd')  # an add-on with these only works in devices of the same kind
 
 
@@ -37,14 +38,18 @@ class CentralError(Exception):
     """The folder does not answer, or cannot be read or written; the message is for the log."""
 
 
+class NotOurs(CentralError):
+    """The folder has a manifest.json of something else: nothing is written over it."""
+
+
 def _setting(key):
     return xbmcaddon.Addon(ADDON_ID).getSetting(key)  # a new instance sees the change of a setting
 
 
 def _base():
-    """The folder of myKodi in the central one, ending in a separator; '' when none is chosen."""
+    """The folder chosen, ending in a separator; '' when there is none."""
     chosen = _setting('central_folder').strip()
-    return as_folder(join(chosen, SUBFOLDER)) if chosen else ''
+    return as_folder(chosen) if chosen else ''
 
 
 def _shown(text):
@@ -112,7 +117,7 @@ def _read_manifest(base):
     except ValueError:
         raise CentralError('manifest not readable')
     if not isinstance(manifest, dict) or manifest.get('app') != 'myKodi':
-        raise CentralError('not a folder of myKodi')
+        raise NotOurs('the manifest.json of the folder is not of myKodi')
     return manifest
 
 
@@ -183,6 +188,8 @@ def update(force=False, stop=lambda: False, report=lambda done, total, name: Non
     base = _base()
     try:
         manifest = _read_manifest(base)
+    except NotOurs:
+        raise
     except CentralError:
         if not force or not _reachable():
             raise
@@ -315,7 +322,7 @@ def copy():
                 return
             everything = True
     except CentralError as exc:
-        if not _reachable():
+        if isinstance(exc, NotOurs) or not _reachable():
             _tell(dialog, exc)
             return
         everything = True  # the list cannot be read
@@ -357,6 +364,8 @@ class Folder(object):
 
     def names(self, prefix):
         kind, addon_id = prefix.strip('/').split('/')
+        if kind == sync.BY_HAND:
+            return [prefix + rel for rel in self.manifest['addons'][addon_id]['by_hand']]
         if kind == 'addon_data':
             return [prefix + name for name in self.manifest['addons'][addon_id]['data']]
         self.close()
@@ -374,7 +383,7 @@ class Folder(object):
     def read(self, name):
         if name.startswith('addons/'):
             return self.zip.read(name.split('/', 2)[2])
-        path = _path(self.base, name)
+        path = _path(self.base, name.split('/', 1)[1] if name.startswith(sync.BY_HAND + '/') else name)
         data = read_bytes(path)
         if not data:
             raise OSError('{0} not readable'.format(name))
@@ -412,6 +421,35 @@ def _different(name, local, received):
     return local != received if mine is None or theirs is None else any(mine.get(k) != v for k, v in theirs.items())
 
 
+def _tree(folder, prefix=''):
+    """The files under a folder of the central one, with / between the parts."""
+    folders, files = xbmcvfs.listdir(as_folder(folder))
+    found = [prefix + name for name in files if name.lower() not in ('thumbs.db', 'desktop.ini')]
+    for name in folders:
+        if name not in sync.SKIP_PARTS:
+            found += _tree(join(folder, name), prefix + name + '/')
+    return found
+
+
+def _by_hand(folder, coming):
+    """{add-on: files} of what the user put in <id>/ and is different here. coming: the add-ons whose files are going to be
+    replaced, and need all of them again. Only of add-ons that this Kodi has or is about to have."""
+    found, home = {}, translate('special://home/addons/')
+    for addon_id in xbmcvfs.listdir(folder.base)[0]:
+        here = os.path.join(home, addon_id)
+        if addon_id in OWN_FOLDERS or addon_id in sync.NOT_SYNCED_ADDONS or sync._is_link(here) or not (
+                addon_id in coming or os.path.isfile(os.path.join(here, 'addon.xml'))):
+            continue
+        rels = []
+        for rel in _tree(_path(folder.base, addon_id)):
+            local = os.path.join(here, *rel.split('/'))
+            if addon_id in coming or not os.path.isfile(local) or _bytes(local) != folder.read('/'.join((sync.BY_HAND, addon_id, rel))):
+                rels.append(rel)
+        if rels:
+            found[addon_id] = sorted(rels)
+    return found
+
+
 def _differences(folder):
     """Of what the folder has, only what this Kodi does not have the same: the manifest that sync shows."""
     manifest = folder.manifest
@@ -441,6 +479,9 @@ def _differences(folder):
             data = data or _different(name, local, received)
         if code or data:
             result['addons'][addon_id] = {'name': info.get('name') or addon_id, 'code': code, 'data': data}
+    for addon_id, rels in _by_hand(folder, [a for a, i in result['addons'].items() if i['code']]).items():
+        name = ((manifest.get('addons') or {}).get(addon_id) or here.get(addon_id) or {}).get('name') or addon_id
+        result['addons'].setdefault(addon_id, {'name': name, 'code': False, 'data': False})['by_hand'] = rels
     return result, sorted(i.get('name') or a for a, i in manifest.get('addons', {}).items() if i.get('platform') and a not in here), \
         [a for a, i in manifest.get('addons', {}).items() if i.get('platform') and a not in here]
 
@@ -473,5 +514,8 @@ def get():
     if not (found['kodi_settings'] or found['files'] or found['keymaps'] or found['addons']):
         dialog.ok(NAME, L(30280).format(manifest.get('device') or '?'))
         return
+    folder.manifest = dict(manifest, addons=dict(manifest.get('addons') or {}))
+    for addon_id, info in found['addons'].items():
+        folder.manifest['addons'][addon_id] = dict(manifest['addons'].get(addon_id) or {}, by_hand=info.get('by_hand') or [])
     with folder:
         sync.choose_and_apply(folder, found)
