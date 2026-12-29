@@ -754,3 +754,71 @@ msgstr "Esconder os vídeos ignorados"
 msgctxt "#30265"
 msgid "Stop ignoring this video"
 msgstr "Deixar de ignorar este vídeo"
+
+msgctxt "#30266"
+msgid "Central settings"
+msgstr "Definições centrais"
+
+msgctxt "#30267"
+msgid "Settings folder"
+msgstr "Pasta das definições"
+
+msgctxt "#30268"
+msgid "This Kodi is the reference"
+msgstr "Este Kodi é a referência"
+
+msgctxt "#30269"
+msgid "Get the add-ons and settings of the central folder"
+msgstr "Ir buscar os add-ons e definições à pasta central"
+
+msgctxt "#30270"
+msgid "Copy the add-ons and settings of this Kodi to the central folder"
+msgstr "Copiar os add-ons e definições deste Kodi para a pasta central"
+
+msgctxt "#30271"
+msgid "Choose the folder first, in the settings of myKodi: Central settings > Settings folder."
+msgstr "Escolha primeiro a pasta, nas definições do myKodi: Definições centrais > Pasta das definições."
+
+msgctxt "#30272"
+msgid "The central folder does not answer, or cannot be read or written:[CR]{0}"
+msgstr "A pasta central não responde, ou não é possível ler ou escrever nela:[CR]{0}"
+
+msgctxt "#30273"
+msgid "Copying to the central folder..."
+msgstr "A copiar para a pasta central..."
+
+msgctxt "#30274"
+msgid "Copied to the central folder: {0} items"
+msgstr "Copiado para a pasta central: {0} itens"
+
+msgctxt "#30275"
+msgid "The central folder already has everything of this Kodi."
+msgstr "A pasta central já tem tudo deste Kodi."
+
+msgctxt "#30276"
+msgid "The central folder has the add-ons and settings of [B]{0}[/B]. Replace them with the ones of this Kodi, which becomes the reference?"
+msgstr "A pasta central tem os add-ons e definições de [B]{0}[/B]. Substituir pelos deste Kodi, que passa a ser a referência?"
+
+msgctxt "#30277"
+msgid "Comparing with the central folder..."
+msgstr "A comparar com a pasta central..."
+
+msgctxt "#30278"
+msgid "The central folder has nothing yet. In the Kodi that is the reference, turn that on in the settings of myKodi and copy to the folder."
+msgstr "A pasta central ainda não tem nada. No Kodi que é a referência, ative essa opção nas definições do myKodi e copie para a pasta."
+
+msgctxt "#30279"
+msgid "These add-ons are made for each kind of device, and Kodi has to install them from its repositories:[CR]{0}[CR]Install them now?"
+msgstr "Estes add-ons são feitos para cada tipo de aparelho, e tem de ser o Kodi a instalá-los dos repositórios:[CR]{0}[CR]Instalar agora?"
+
+msgctxt "#30280"
+msgid "This Kodi already has the add-ons and settings of {0}."
+msgstr "Este Kodi já tem os add-ons e definições de {0}."
+
+msgctxt "#30281"
+msgid "Centralised settings"
+msgstr "Definições centralizadas"
+
+msgctxt "#30282"
+msgid "One to one, with a code"
+msgstr "De um para um, com código"

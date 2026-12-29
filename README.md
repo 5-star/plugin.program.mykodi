@@ -60,6 +60,9 @@ with its name are used (one is asked for when there are several).
 - The original stays next to the file (`.mykodi-orig`) and can be restored.
 
 ## Settings between Kodis
+The menu has two sections: *Centralised settings* and *One to one, with a code*.
+
+### One to one, with a code
 On one Kodi choose **Send**: tick each configuration file to send (Kodi settings, `favourites.xml`, `sources.xml`,
 `advancedsettings.xml`, `passwords.xml`, keymaps...), whether to send the add-ons and/or their data (`addon_data`), and
 then which add-ons. It is zipped and sent through `www.starmovies.org/api/kodisend`, and a code is shown. On the other
@@ -67,6 +70,19 @@ Kodi choose **Get** and type the code (it works once, for 30 minutes), then choo
 device (screen, audio output, hardware decoding, network, ids such as myIPTV's `device_id`) is never applied, an add-on
 folder that is a link (an add-on being developed) is never replaced, and the files replaced are kept in a backup
 folder in the add-on's data.
+
+### Centralised settings
+The same without codes: in the settings of myKodi of each Kodi, choose the same folder of the network (*Central settings* > *Settings folder*).
+- In **one** of them turn on *This Kodi is the reference*. *Settings between Kodis* > **Copy the add-ons and settings of this Kodi
+  to the central folder** copies what changed since the last time: add-ons installed, updated or removed, the settings of Kodi and
+  of the add-ons, the configuration files and the keymaps. When the folder has the ones of another Kodi, it asks before replacing them.
+  Nothing runs on its own: Kodi does not tell add-ons about these changes.
+- In the others, *Settings between Kodis* > **Get the add-ons and settings of the central folder** shows only what is different,
+  to choose what to apply. Nothing changes there without asking, a newer add-on is not replaced by an older one, and an add-on
+  removed from the reference stays.
+- Of the data of the add-ons only the settings go (and the menus of the skin). `passwords.xml` never goes. Add-ons made for each
+  kind of device (`inputstream.adaptive`, for instance) are not copied: Kodi installs them from its repositories.
+- The settings have keys and passwords as they are: only who may see them should be able to open the folder.
 
 ## Errors in Kodi's log
 The errors of `kodi.log` with the lines after them (tracebacks).

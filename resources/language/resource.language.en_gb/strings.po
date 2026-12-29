@@ -754,3 +754,71 @@ msgstr "Hide the ignored videos"
 msgctxt "#30265"
 msgid "Stop ignoring this video"
 msgstr "Stop ignoring this video"
+
+msgctxt "#30266"
+msgid "Central settings"
+msgstr ""
+
+msgctxt "#30267"
+msgid "Settings folder"
+msgstr ""
+
+msgctxt "#30268"
+msgid "This Kodi is the reference"
+msgstr ""
+
+msgctxt "#30269"
+msgid "Get the add-ons and settings of the central folder"
+msgstr ""
+
+msgctxt "#30270"
+msgid "Copy the add-ons and settings of this Kodi to the central folder"
+msgstr ""
+
+msgctxt "#30271"
+msgid "Choose the folder first, in the settings of myKodi: Central settings > Settings folder."
+msgstr ""
+
+msgctxt "#30272"
+msgid "The central folder does not answer, or cannot be read or written:[CR]{0}"
+msgstr ""
+
+msgctxt "#30273"
+msgid "Copying to the central folder..."
+msgstr ""
+
+msgctxt "#30274"
+msgid "Copied to the central folder: {0} items"
+msgstr ""
+
+msgctxt "#30275"
+msgid "The central folder already has everything of this Kodi."
+msgstr ""
+
+msgctxt "#30276"
+msgid "The central folder has the add-ons and settings of [B]{0}[/B]. Replace them with the ones of this Kodi, which becomes the reference?"
+msgstr ""
+
+msgctxt "#30277"
+msgid "Comparing with the central folder..."
+msgstr ""
+
+msgctxt "#30278"
+msgid "The central folder has nothing yet. In the Kodi that is the reference, turn that on in the settings of myKodi and copy to the folder."
+msgstr ""
+
+msgctxt "#30279"
+msgid "These add-ons are made for each kind of device, and Kodi has to install them from its repositories:[CR]{0}[CR]Install them now?"
+msgstr ""
+
+msgctxt "#30280"
+msgid "This Kodi already has the add-ons and settings of {0}."
+msgstr ""
+
+msgctxt "#30281"
+msgid "Centralised settings"
+msgstr ""
+
+msgctxt "#30282"
+msgid "One to one, with a code"
+msgstr ""

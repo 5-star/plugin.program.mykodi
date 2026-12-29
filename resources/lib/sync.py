@@ -24,6 +24,8 @@ DEVICE_SETTINGS = ('videoscreen.', 'audiooutput.', 'videoplayer.use', 'videoplay
                    'eventlog.', 'general.addonnotifications')
 # Add-on settings that identify the device: the receiving Kodi keeps its own values
 DEVICE_ADDON_SETTINGS = {'device_id', 'deviceid', 'device_uuid', 'uuid', 'client_id'}
+# and one that has none yet does not get the ones of the other: the add-on makes its own
+OWN_IDS = DEVICE_ADDON_SETTINGS - {'client_id'}
 NOT_SYNCED_ADDONS = {ADDON_ID}
 # Configuration files with a description; any other .xml in userdata is offered by its name
 DESCRIPTIONS = {'favourites.xml': 30084, 'sources.xml': 30085, 'advancedsettings.xml': 30087,
@@ -34,6 +36,7 @@ NOT_PRESELECTED = {'passwords.xml', 'profiles.xml'}
 NOT_OFFERED = {'guisettings.xml', 'recentlyplayed.xml', 'rssfeeds.xml'}
 SKIP_PARTS = {'.git', '.github', '.claude', '__pycache__', '.idea', '.vscode'}
 CHOICES = 'sync_choices.json'
+SKIN = 'lookandfeel.skin'
 FORMAT = 1
 
 
@@ -288,46 +291,58 @@ def _apply_package(package):
         if manifest.get('app') != 'myKodi':
             dialog.ok(NAME, L(30152))
             return
-        options = _file_options(manifest.get('kodi_settings'), manifest.get('files', []), manifest.get('keymaps', []))
-        sent = {a: i for a, i in (manifest.get('addons') or {}).items() if a not in NOT_SYNCED_ADDONS}
-        if any(i.get('code') for i in sent.values()):
-            options.append(('addons', L(30140)))
-        if any(i.get('data') for i in sent.values()):
-            options.append(('addon_data', L(30141)))
-        if not options:
-            dialog.ok(NAME, L(30152))
+        choose_and_apply(archive, manifest)
+
+
+def choose_and_apply(archive, manifest):
+    """Let the user choose among what the manifest has, apply it and say what was done. archive: the zip that came with a
+    code, or the central folder (see central)."""
+    dialog = xbmcgui.Dialog()
+    options = _file_options(manifest.get('kodi_settings'), manifest.get('files', []), manifest.get('keymaps', []))
+    sent = {a: i for a, i in (manifest.get('addons') or {}).items() if a not in NOT_SYNCED_ADDONS}
+    if any(i.get('code') for i in sent.values()):
+        options.append(('addons', L(30140)))
+    if any(i.get('data') for i in sent.values()):
+        options.append(('addon_data', L(30141)))
+    if not options:
+        dialog.ok(NAME, L(30152))
+        return
+    when = time.strftime('%Y-%m-%d %H:%M', time.localtime(manifest.get('sent_at', 0)))
+    heading = L(30146).format(manifest.get('device', '?'), when)
+    chosen = dialog.multiselect(heading, [label for _k, label in options],
+                                preselect=[i for i, (k, _l) in enumerate(options) if k[5:].lower() not in NOT_PRESELECTED])
+    if not chosen:
+        return
+    chosen = [options[i][0] for i in chosen]
+
+    addons = []
+    if 'addons' in chosen or 'addon_data' in chosen:
+        offered = sorted(((a, i) for a, i in sent.items()
+                          if ('addons' in chosen and i.get('code')) or ('addon_data' in chosen and i.get('data'))),
+                         key=lambda x: (x[1].get('name') or x[0]).lower())
+        labels = []
+        for addon_id, info in offered:
+            flags = [L(30150)] if 'addons' in chosen and info.get('code') else []
+            flags += [L(30151)] if 'addon_data' in chosen and info.get('data') else []
+            labels.append('{0}  [COLOR grey]{1} - {2}[/COLOR]'.format(info.get('name') or addon_id, addon_id, ', '.join(flags)))
+        picked = dialog.multiselect(L(30091), labels, preselect=list(range(len(offered))))
+        if picked is None:
             return
-        when = time.strftime('%Y-%m-%d %H:%M', time.localtime(manifest.get('sent_at', 0)))
-        heading = L(30146).format(manifest.get('device', '?'), when)
-        chosen = dialog.multiselect(heading, [label for _k, label in options],
-                                    preselect=[i for i, (k, _l) in enumerate(options) if k[5:].lower() not in NOT_PRESELECTED])
-        if not chosen:
-            return
-        chosen = [options[i][0] for i in chosen]
+        addons = [offered[i][0] for i in picked]
 
-        addons = []
-        if 'addons' in chosen or 'addon_data' in chosen:
-            offered = sorted(((a, i) for a, i in sent.items()
-                              if ('addons' in chosen and i.get('code')) or ('addon_data' in chosen and i.get('data'))),
-                             key=lambda x: (x[1].get('name') or x[0]).lower())
-            labels = []
-            for addon_id, info in offered:
-                flags = [L(30150)] if 'addons' in chosen and info.get('code') else []
-                flags += [L(30151)] if 'addon_data' in chosen and info.get('data') else []
-                labels.append('{0}  [COLOR grey]{1} - {2}[/COLOR]'.format(info.get('name') or addon_id, addon_id, ', '.join(flags)))
-            picked = dialog.multiselect(L(30091), labels, preselect=list(range(len(offered))))
-            if picked is None:
-                return
-            addons = [offered[i][0] for i in picked]
+    progress = xbmcgui.DialogProgress()
+    progress.create(NAME, L(30148))
+    try:
+        outcome = _apply(archive, chosen, addons, sent, progress)
+    finally:
+        progress.close()
 
-        progress = xbmcgui.DialogProgress()
-        progress.create(NAME, L(30148))
-        try:
-            outcome = _apply(archive, chosen, addons, sent, progress)
-        finally:
-            progress.close()
-
-    changed, failed, files, code_done, data_done, linked = outcome
+    changed, failed, files, code_done, data_done, linked, skin = outcome
+    if skin:  # now that it is installed and has its settings
+        if _use_skin(skin):
+            changed += 1
+        else:
+            failed.append(SKIN)
     message = L(30095).format(changed, files, code_done, data_done)
     if linked:
         message += '[CR]' + L(30147).format(', '.join(linked))
@@ -341,7 +356,7 @@ def _apply_package(package):
 def _members(archive, prefix):
     """The files of the zip under prefix, as (zip name, relative path); unsafe names are left out."""
     found = []
-    for name in archive.namelist():
+    for name in archive.names(prefix) if hasattr(archive, 'names') else archive.namelist():
         if not name.startswith(prefix) or name.endswith('/'):
             continue
         rel = name[len(prefix):]
@@ -355,12 +370,14 @@ def _members(archive, prefix):
 def _apply(archive, chosen, addons, sent, progress):
     backup = profile('backups', time.strftime('%Y%m%d-%H%M%S'))
     profile_folder = translate('special://profile/')
-    changed, failed, files, code_done, data_done, linked = 0, [], 0, 0, 0, []
+    changed, failed, files, code_done, data_done, linked, skin = 0, [], 0, 0, 0, [], None
 
     if 'kodi' in chosen:
         try:
             wanted = json.loads(archive.read('kodi_settings.json').decode('utf-8'))
             changed, failed = _apply_kodi(wanted, backup)
+            skin = wanted.get(SKIN)
+            skin = skin if skin != xbmc.getSkinDir() else None
         except (KeyError, ValueError) as exc:
             log('receive: Kodi settings not applied: {0!r}'.format(exc), xbmc.LOGWARNING)
 
@@ -386,17 +403,18 @@ def _apply(archive, chosen, addons, sent, progress):
         progress.update(int(index * 100 / max(len(addons), 1)), '{0}[CR]{1}'.format(L(30148), sent[addon_id].get('name') or addon_id))
         if 'addons' in chosen and sent[addon_id].get('code'):
             folder = os.path.join(home, addon_id)
-            members = _members(archive, 'addons/{0}/'.format(addon_id))
             if os.path.exists(folder) and _is_link(folder):
                 linked.append(addon_id)
-            elif members:
+            else:
                 try:
-                    if os.path.isdir(folder):
+                    members = _members(archive, 'addons/{0}/'.format(addon_id))
+                    if members and os.path.isdir(folder):
                         shutil.rmtree(folder)
                     for name, rel in members:
                         _write(os.path.join(folder, *rel.split('/')), archive.read(name))
-                    code_done += 1
-                    installed.append(addon_id)
+                    if members:
+                        code_done += 1
+                        installed.append(addon_id)
                 except OSError as exc:
                     log('receive: add-on {0} not written: {1!r}'.format(addon_id, exc), xbmc.LOGWARNING)
                     failed.append(addon_id)
@@ -407,8 +425,10 @@ def _apply(archive, chosen, addons, sent, progress):
                     target = os.path.join(folder, *rel.split('/'))
                     old = _keep(target, os.path.join(backup, 'addon_data', addon_id, *rel.split('/')))
                     data = archive.read(name)
-                    if rel == 'settings.xml' and old is not None:
+                    if rel == 'settings.xml':
                         data = _keep_device_settings(old, data)
+                        if addon_id == xbmc.getSkinDir():
+                            _set_skin(old, data)
                     _write(target, data)
                 data_done += 1
             except OSError as exc:
@@ -417,7 +437,7 @@ def _apply(archive, chosen, addons, sent, progress):
 
     if installed:
         _enable(installed)
-    return changed, failed, files, code_done, data_done, linked
+    return changed, failed, files, code_done, data_done, linked, skin
 
 
 def _keep(target, copy):
@@ -441,23 +461,54 @@ def _setting_value(element):
     return value if value is not None else (element.text or '')
 
 
-def _keep_device_settings(old, new):
-    """The received settings.xml with this Kodi's values for the settings that identify the device."""
+def _values(data):
+    """The settings of a settings.xml: {id: value}; None when it cannot be read."""
     try:
-        mine = {e.get('id', '').lower(): _setting_value(e) for e in ET.fromstring(old).iter('setting')}
+        return dict((e.get('id', ''), _setting_value(e)) for e in ET.fromstring(data).iter('setting'))
+    except ET.ParseError:
+        return None
+
+
+def _keep_device_settings(old, new):
+    """The received settings.xml with this Kodi's values for the settings that identify the device. old: None when there
+    was no settings.xml here."""
+    mine = dict((key.lower(), value) for key, value in ((_values(old) if old else {}) or {}).items())
+    try:
         root = ET.fromstring(new)
     except ET.ParseError:
         return new
     touched = False
-    for element in root.iter('setting'):
-        key = (element.get('id') or '').lower()
-        if key in DEVICE_ADDON_SETTINGS and key in mine:
-            if element.get('value') is not None:
-                element.set('value', mine[key])
-            else:
-                element.text = mine[key]
-            touched = True
+    for parent in list(root.iter()):
+        for element in [e for e in parent if e.tag == 'setting']:
+            key = (element.get('id') or '').lower()
+            if key in DEVICE_ADDON_SETTINGS and mine.get(key):
+                if element.get('value') is not None:
+                    element.set('value', mine[key])
+                else:
+                    element.text = mine[key]
+                touched = True
+            elif key in OWN_IDS:
+                parent.remove(element)
+                touched = True
     return ET.tostring(root, encoding='utf-8') if touched else new
+
+
+def _set_skin(old, new):
+    """The skin in use: Kodi has its settings in memory and writes them when it closes, over the file."""
+    mine = (_values(old) if old else {}) or {}
+    try:
+        root = ET.fromstring(new)
+    except ET.ParseError:
+        return
+    for element in root.iter('setting'):
+        key, value = element.get('id', ''), _setting_value(element)
+        if not key or mine.get(key) == value:
+            continue
+        if element.get('type') == 'bool':
+            xbmc.executebuiltin('{0}({1})'.format('Skin.SetBool' if value == 'true' else 'Skin.Reset', key))
+        else:
+            quoted = value.replace('\\', '\\\\').replace('"', '\\"')
+            xbmc.executebuiltin('Skin.SetString({0},"{1}")'.format(key, quoted) if value else 'Skin.Reset({0})'.format(key))
 
 
 def _enable(addon_ids):
@@ -477,15 +528,30 @@ def _enable(addon_ids):
     log('receive: not enabled (yet): {0}'.format(', '.join(pending)), xbmc.LOGWARNING)
 
 
+def _use_skin(skin):
+    """Change to the skin of the other Kodi. Kodi reloads the interface and asks whether to keep it: wait for the answer."""
+    try:
+        rpc('Settings.SetSettingValue', {'setting': SKIN, 'value': skin})
+    except RpcError as exc:
+        log('skin {0} not applied: {1}'.format(skin, exc), xbmc.LOGWARNING)
+        return False
+    xbmc.sleep(3000)
+    for _attempt in range(60):
+        if not xbmc.getCondVisibility('Window.IsActive(yesnodialog)'):
+            break
+        xbmc.sleep(500)
+    return xbmc.getSkinDir() == skin
+
+
 def _apply_kodi(wanted, backup):
+    """All but the skin, which has to be installed first (see _use_skin)."""
     current = _kodi_settings()
     os.makedirs(backup, exist_ok=True)
     with open(os.path.join(backup, 'kodi_settings.json'), 'w', encoding='utf-8') as handle:
         json.dump(current, handle, ensure_ascii=False, indent=1)
     changed, failed = 0, []
-    # the skin last: changing it reloads the interface and asks to keep it
-    for key in sorted(wanted, key=lambda k: k == 'lookandfeel.skin'):
-        if key.startswith(DEVICE_SETTINGS) or key not in current or current[key] == wanted[key]:
+    for key in sorted(wanted):
+        if key == SKIN or key.startswith(DEVICE_SETTINGS) or key not in current or current[key] == wanted[key]:
             continue
         try:
             rpc('Settings.SetSettingValue', {'setting': key, 'value': wanted[key]})

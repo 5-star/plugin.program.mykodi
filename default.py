@@ -11,6 +11,7 @@ import xbmcplugin
 sys.path.insert(0, os.path.join(xbmcaddon.Addon().getAddonInfo('path'), 'resources', 'lib'))
 
 import browse  # noqa: E402
+import central  # noqa: E402
 import cleanup  # noqa: E402
 import differences  # noqa: E402
 import identify  # noqa: E402
@@ -79,7 +80,17 @@ def cleanup_menu():
     end()
 
 
+def heading(label):
+    """A line that only separates the sections of a menu."""
+    add('[COLOR orange][B]{0}[/B][/COLOR]'.format(label), 'none', folder=False, icon=None)
+
+
 def sync_menu():
+    heading(L(30281))
+    add(L(30269), 'central_get', folder=False, icon='DefaultNetwork.png')
+    if central.is_reference():
+        add(L(30270), 'central_copy', folder=False, icon='DefaultNetwork.png')
+    heading(L(30282))
     add(L(30080), 'send', folder=False, icon='DefaultNetwork.png')
     add(L(30081), 'receive', folder=False, icon='DefaultNetwork.png')
     end()
@@ -103,6 +114,8 @@ ROUTES = {
     'subtitles': subtitles.align,
     'send': sync.send,
     'receive': sync.receive,
+    'central_get': central.get,
+    'central_copy': central.copy,
     'log': logview.errors,
     'settings': ADDON.openSettings,
     'none': lambda: None,

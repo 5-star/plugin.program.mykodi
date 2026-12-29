@@ -10,4 +10,8 @@
     <setting id="min_size_mb" type="number" label="30122" default="0"/>
     <setting id="thumb_days" type="number" label="30123" default="90"/>
   </category>
+  <category label="30266">
+    <setting id="central_folder" type="folder" label="30267" default="" option="writeable"/>
+    <setting id="central_reference" type="bool" label="30268" default="false"/>
+  </category>
 </settings>
