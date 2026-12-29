@@ -88,8 +88,8 @@ msgid "Ignore this video"
 msgstr "Ignorar este vídeo"
 
 msgctxt "#30033"
-msgid "Stop ignoring the {0} ignored videos"
-msgstr "Deixar de ignorar os {0} vídeos ignorados"
+msgid "Show the {0} ignored videos"
+msgstr "Mostrar os {0} vídeos ignorados"
 
 msgctxt "#30035"
 msgid "There are no video sources"
@@ -423,34 +423,6 @@ msgctxt "#30175"
 msgid "TheTVDB subscriber PIN (only for keys that need it)"
 msgstr "PIN de assinante da TheTVDB (só para chaves que o pedem)"
 
-msgctxt "#30176"
-msgid "TV shows without an episode guide: {0}"
-msgstr "Séries sem guia de episódios: {0}"
-
-msgctxt "#30177"
-msgid "Their new episodes are never found. Choose to give them the guide and look for the missing episodes."
-msgstr "Os episódios novos delas nunca são encontrados. Escolha para lhes dar o guia e procurar os episódios em falta."
-
-msgctxt "#30178"
-msgid "Every TV show has its episode guide"
-msgstr "Todas as séries têm o guia de episódios"
-
-msgctxt "#30179"
-msgid "Give the episode guide to {0} TV shows"
-msgstr "Dar o guia de episódios a {0} séries"
-
-msgctxt "#30180"
-msgid "Episode guide given to {0} TV shows. Their folders are being scanned for the missing episodes."
-msgstr "Guia de episódios dado a {0} séries. As pastas delas estão a ser procuradas para os episódios em falta."
-
-msgctxt "#30181"
-msgid "Without a TMDb / IMDb / TheTVDB id (use Identify on one of their episodes): {0}"
-msgstr "Sem id do TMDb / IMDb / TheTVDB (use Identificar num dos episódios): {0}"
-
-msgctxt "#30182"
-msgid "TV shows without an episode guide"
-msgstr "Séries sem guia de episódios"
-
 msgctxt "#30183"
 msgid "Test the TMDb key"
 msgstr "Testar a chave do TMDb"
@@ -520,8 +492,8 @@ msgid "myKodi: choose the right movie"
 msgstr "myKodi: escolher o filme certo"
 
 msgctxt "#30200"
-msgid "List again the {0} movies marked as right"
-msgstr "Voltar a mostrar os {0} filmes marcados como certos"
+msgid "Show the {0} movies marked as right"
+msgstr "Mostrar os {0} filmes marcados como certos"
 
 msgctxt "#30201"
 msgid "Kodi is getting the movie..."
@@ -728,8 +700,8 @@ msgid "choose among the {0} that Kodi does not have"
 msgstr "escolher entre os {0} que o Kodi não tem"
 
 msgctxt "#30252"
-msgid "Show again the {0} differences marked as right"
-msgstr "Voltar a mostrar as {0} diferenças marcadas como certas"
+msgid "Show the {0} differences marked as right"
+msgstr "Mostrar as {0} diferenças marcadas como certas"
 
 msgctxt "#30253"
 msgid "No differences"
@@ -758,3 +730,27 @@ msgstr "{0} não tem id do IMDb, e o StarMovies só guarda títulos com esse id.
 msgctxt "#30259"
 msgid "Keep it on StarMovies without being in Kodi, do not list it"
 msgstr "Manter no StarMovies sem estar no Kodi, não mostrar mais"
+
+msgctxt "#30260"
+msgid "Take out the mark of right"
+msgstr "Tirar a marca de certo"
+
+msgctxt "#30261"
+msgid "Hide the ones marked as right"
+msgstr "Esconder os marcados como certos"
+
+msgctxt "#30262"
+msgid "marked as right"
+msgstr "marcado como certo"
+
+msgctxt "#30263"
+msgid "ignored"
+msgstr "ignorado"
+
+msgctxt "#30264"
+msgid "Hide the ignored videos"
+msgstr "Esconder os vídeos ignorados"
+
+msgctxt "#30265"
+msgid "Stop ignoring this video"
+msgstr "Deixar de ignorar este vídeo"

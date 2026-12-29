@@ -107,18 +107,20 @@ def _id(movie):
 
 
 def suspects():
-    """[movie] the most doubtful first, without the ones the user said are right."""
-    right = load_json(RIGHT, {})
-    found = []
+    """([movie] the most doubtful first, [movie] the ones the user said are right)."""
+    right, found, marked = load_json(RIGHT, {}), [], []
     for movie in (rpc('VideoLibrary.GetMovies', {'properties': PROPERTIES}) or {}).get('movies', []):
         path = movie.get('file') or ''
-        if not path or path.startswith('plugin://') or library.is_extra(path) or right.get(path) == _id(movie):
+        if not path or path.startswith('plugin://') or library.is_extra(path):
+            continue
+        if right.get(path) == _id(movie):
+            marked.append(movie)
             continue
         level = doubt(movie)
         if level:
             found.append((-level, basename(parent(_first_file(path))).lower(), movie))
     found.sort(key=lambda entry: entry[:2])
-    return [entry[2] for entry in found]
+    return [entry[2] for entry in found], marked
 
 
 # ------------------------------------------------------------------ the movie database (TMDb with a key, else IMDb)
@@ -384,6 +386,13 @@ def correct(movie, source, ident):
     return done
 
 
+def unmark(movie):
+    right = load_json(RIGHT, {})
+    if right.get(movie['file']) == _id(movie):
+        del right[movie['file']]
+        save_json(RIGHT, right)
+
+
 def mark_right(movie):
     right = load_json(RIGHT, {})
     right[movie['file']] = _id(movie)
@@ -391,6 +400,10 @@ def mark_right(movie):
 
 
 # ------------------------------------------------------------------ windows
+def marked_name(name, marked):
+    return '[COLOR grey]{0}  ({1})[/COLOR]'.format(name, L(30262)) if marked else name
+
+
 def _title(movie):
     return '{0} ({1})'.format(movie.get('title') or movie.get('label') or '?', movie.get('year') or '?')
 
@@ -524,15 +537,17 @@ def _clean_remove(movie):
 
 
 def _check():
-    """(movies, proposals); the ones whose id the database confirms go to the end."""
+    """(movies, proposals, marked as right). One is not in doubt when the database has the same movie for the name of its folder: "Intouchables, The"
+    is "Intouchables"."""
     busy(True)
     try:
-        movies = suspects()
+        movies, marked = suspects()
     finally:
         busy(False)
     found = proposals(movies)
+    movies = [movie for movie in movies if not ((found.get(movie['file']) or {}).get('sure') and _same_movie(movie, found[movie['file']]))]
     movies.sort(key=lambda movie: _same_movie(movie, found.get(movie['file']) or {}))
-    return movies, found
+    return movies, found, marked
 
 
 def wrong_movies():
@@ -540,17 +555,16 @@ def wrong_movies():
     import renamer
     renamer.give_back_pending()
     drop_links()
-    (movies, found), position = _check(), 0
+    (movies, found, marked), position, everything = _check(), 0, False  # everything: the marked ones are in the list too
     while True:
         rows = [('check', '[B]{0}[/B]'.format(L(30024)), '', '')]
-        right = load_json(RIGHT, {})
-        if right:
-            rows.append(('unmark', L(30200).format(len(right)), '', ''))
+        if marked:
+            rows.append(('marked', L(30261) if everything else L(30200).format(len(marked)), '', ''))
         if not movies:
             rows.append(('none', '[COLOR grey]{0}[/COLOR]'.format(L(30193)), '', ''))
-        for movie in movies:
+        for movie in movies + (marked if everything else []):
             path = _first_file(movie['file'])
-            rows.append((movie, basename(parent(path)), '[COLOR orange]Kodi:[/COLOR] {0}     [COLOR lightgreen]{1}:[/COLOR] {2}'.format(
+            rows.append((movie, marked_name(basename(parent(path)), any(movie is other for other in marked)), '[COLOR orange]Kodi:[/COLOR] {0}     [COLOR lightgreen]{1}:[/COLOR] {2}'.format(
                 _in_kodi(movie), _database(), _in_database(movie, found.get(movie['file']))), path))
         choice = choose('{0} ({1})'.format(L(30192), len(movies)), [row[1:] for row in rows], min(position, len(rows) - 1), lines=True)
         if choice < 0:
@@ -558,11 +572,13 @@ def wrong_movies():
         position, what = choice, rows[choice][0]
         if what == 'none':
             continue
-        if what in ('check', 'unmark'):
-            if what == 'unmark':
-                save_json(RIGHT, {})
-            movies, found = _check()
+        if what == 'marked':  # shown or not: the marks stay
+            everything = not everything
             continue
+        if what == 'check':
+            (movies, found, marked), everything = _check(), False
+            continue
+        is_marked = any(what is movie for movie in marked)
         proposal = found.get(what['file'])
         if not proposal or _same_movie(what, proposal):
             proposal = None
@@ -573,7 +589,7 @@ def wrong_movies():
             if proposal:
                 films.append((_database(), proposal['title'], proposal['ids'].get('imdb')))
             actions += [(('info', imdb), L(30208).format(side, title)) for side, title, imdb in films if imdb]
-        actions += [('play', L(30171)), ('rename', L(30221)), ('right', L(30195))]
+        actions += [('play', L(30171)), ('rename', L(30221)), ('unmark', L(30260)) if is_marked else ('right', L(30195))]
         if xbmc.getCondVisibility('System.AddonIsEnabled({0})'.format(CLEAN_REMOVE)):
             actions.append(('remove', L(30210)))
         pick = xbmcgui.Dialog().contextmenu([label for _action, label in actions])
@@ -582,7 +598,7 @@ def wrong_movies():
         action = actions[pick][0]
         if action in ('correct', 'choose'):
             if _choose_right(what, proposal if action == 'correct' else None):
-                movies.remove(what)
+                (marked if is_marked else movies).remove(what)
         elif action[0] == 'info':
             _starmovies_info(action[1])
         elif action == 'play':
@@ -590,10 +606,15 @@ def wrong_movies():
                 return
         elif action == 'rename':
             if _rename(what, say=True):
-                movies.remove(what)
+                (marked if is_marked else movies).remove(what)
         elif action == 'remove':
             if _clean_remove(what):
-                movies.remove(what)
+                (marked if is_marked else movies).remove(what)
         elif action == 'right':
             mark_right(what)
             movies.remove(what)
+            marked.append(what)
+        elif action == 'unmark':  # it stays in the list until the next check, which says whether it is in doubt
+            unmark(what)
+            marked.remove(what)
+            movies.append(what)

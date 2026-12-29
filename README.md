@@ -38,12 +38,11 @@ Maintenance tools for Kodi, in one add-on (*Add-ons → Program add-ons → myKo
   two movies with the same name and year, where the length of the file tells which one is wrong; and files whose length is far
   from the one of their movie. Each line has the title, id, director and length on both sides. Correct the movie in Kodi, remove
   the title from the StarMovies library or put it there, see both pages, or say that it is right. The path of the file is shown.
+- What was ignored or said to be right in these lists can be shown again, in grey at the end of the list, and each one can be
+  put back on its own; the others stay as they were.
 - **Update / Clean the library**.
-- **TV shows without an episode guide**: shows added from an XML `tvshow.nfo` without `<episodeguide>` have no
-  guide in the library, so Kodi never finds their new episodes (and, having failed once, does not look at the folder
-  again until it changes). The chosen shows get a guide made of their TMDb / TheTVDB / IMDb ids (both TV scrapers
-  read it) and their folders are scanned again. Identify on an episode does the same for its show (and refreshes the
-  show when it had been taken for another one); the old `tvshow.nfo` is kept as `tvshow.nfo.mykodi-orig`.
+- **Identify** on an episode of a TV show that is already in the library gets the show again from the scraper; the old `tvshow.nfo`
+  is kept as `tvshow.nfo.mykodi-orig`.
 - The lists open in myKodi's own window: the whole width of the screen, no pictures, the name on the first line and
   the whole path on the second.
 

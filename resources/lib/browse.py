@@ -29,54 +29,45 @@ def unrecognised():
         if not library.find_unrecognised():
             return
         cache = library.unrecognised()
-    position = 0
+    position, everything = 0, False  # everything: the ignored ones are in the list too, at the end
     while True:
         cache = cache or {'items': [], 'checked_at': 0, 'checked': 0}
         items = cache['items']
         when = time.strftime('%Y-%m-%d %H:%M', time.localtime(cache.get('checked_at', 0)))
         rows = [('rescan', '[B]{0}[/B]'.format(L(30024)), L(30036).format(when, cache.get('checked', 0)))]
-        missing = _count_without_guide()
-        if missing:
-            rows.append(('guides', '[B]{0}[/B]'.format(L(30176).format(missing)), L(30177)))
-        ignored = library.ignored_count()
+        ignored = library.ignored_items()
         if ignored:
-            rows.append(('unignore', L(30033).format(ignored), ''))
+            rows.append(('ignored', L(30264) if everything else L(30033).format(len(ignored)), ''))
         if not items:
             rows.append(('none', _grey(L(30029)), ''))
-        for item in items:
+        for item in items + (ignored if everything else []):
             path = item['path'].rstrip('/\\') if item.get('disc') else item['path']
-            rows.append((item, basename(path), path))
-        choice = choose('{0} ({1})'.format(L(30020), len(items)), [(a, b) for _w, a, b in rows], position)
+            is_ignored = any(item is other for other in ignored)
+            rows.append((item, _grey('{0}  ({1})'.format(basename(path), L(30263))) if is_ignored else basename(path), path))
+        choice = choose('{0} ({1})'.format(L(30020), len(items)), [(a, b) for _w, a, b in rows], min(position, len(rows) - 1))
         if choice < 0:
             return
         position = choice
         what = rows[choice][0]
-        if what in ('rescan', 'unignore'):
-            if what == 'unignore':
-                library.clear_ignored()
+        if what == 'ignored':  # shown or not: they stay ignored
+            everything = not everything
+            continue
+        if what == 'rescan':
+            everything = False
             if library.find_unrecognised():
                 cache = library.unrecognised()
             continue
-        if what == 'guides':
-            guides()
-            continue
         if what == 'none':
             continue
-        if _video_menu(what):
+        if _video_menu(what, any(what is item for item in ignored)):
             return
         cache = library.unrecognised()
 
 
-def _count_without_guide():
-    try:
-        return len(library.shows_without_guide())
-    except library.RpcError:
-        return 0
-
-
-def _video_menu(item):
+def _video_menu(item, ignored=False):
     """The actions for one unrecognised video; True when the window should close (playing, folder opened)."""
-    actions = [('identify', L(30170)), ('play', L(30171)), ('open', L(30031)), ('scan', L(30030)), ('ignore', L(30032))]
+    actions = [('identify', L(30170)), ('play', L(30171)), ('open', L(30031)), ('scan', L(30030)),
+               ('unignore', L(30265)) if ignored else ('ignore', L(30032))]
     choice = xbmcgui.Dialog().contextmenu([label for _a, label in actions])
     if choice < 0:
         return False
@@ -96,27 +87,9 @@ def _video_menu(item):
         library.scan(item['folder'])
     elif action == 'ignore':
         library.ignore(item['path'])
+    elif action == 'unignore':
+        library.stop_ignoring(item)
     return False
-
-
-def guides():
-    """TV shows without an episode guide: give the chosen ones a guide made of their ids and scan their folders."""
-    dialog = xbmcgui.Dialog()
-    pairs = sorted(library.shows_without_guide(), key=lambda p: (p[0].get('title') or '').lower())
-    if not pairs:
-        dialog.ok(NAME, L(30178))
-        return
-    usable = [p for p in pairs if p[1]]
-    without_ids = [p[0].get('title') or '?' for p in pairs if not p[1]]
-    labels = ['{0} ({1})  {2}'.format(show.get('title'), show.get('year') or '?', _grey(show.get('file') or '')) for show, _g in usable]
-    picked = dialog.multiselect(L(30179).format(len(usable)), labels, preselect=list(range(len(usable))))
-    if not picked:
-        return
-    done = library.fix_guides([usable[i] for i in picked])
-    message = L(30180).format(done)
-    if without_ids:
-        message += '[CR][CR]' + L(30181).format(', '.join(without_ids[:15]) + (' …' if len(without_ids) > 15 else ''))
-    dialog.ok(NAME, message)
 
 
 def duplicates():

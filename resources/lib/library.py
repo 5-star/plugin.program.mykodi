@@ -232,18 +232,35 @@ def ignore(path):
 
 def forget(path):
     """Take a video off the last check (it was identified and is being added), without ignoring it."""
+    _drop_ignored(path)
     cache = load_json(CACHE, None)
     if cache:
         cache['items'] = [item for item in cache['items'] if item['path'] != path]
         save_json(CACHE, cache)
 
 
-def clear_ignored():
-    save_json(IGNORED, [])
+def _drop_ignored(path):
+    ignored = load_json(IGNORED, [])
+    if path in ignored:
+        save_json(IGNORED, [other for other in ignored if other != path])
 
 
-def ignored_count():
-    return len(load_json(IGNORED, []))
+def ignored_items():
+    """The ignored videos as items of the check (only their path is kept; the one of a disc is its folder)."""
+    items = []
+    for path in load_json(IGNORED, []):
+        disc = path.endswith(('/', '\\'))
+        items.append({'path': path, 'name': basename(path), 'folder': path if disc else folder_of(path), 'source': '', 'disc': disc})
+    return items
+
+
+def stop_ignoring(item):
+    """Only this one; it goes back to the last check, when it still exists."""
+    _drop_ignored(item['path'])
+    cache = load_json(CACHE, None)
+    if cache and xbmcvfs.exists(item['path']) and all(other['path'] != item['path'] for other in cache['items']):
+        cache['items'].append(item)
+        save_json(CACHE, cache)
 
 
 def duplicate_movies():
@@ -278,32 +295,10 @@ def clean():
         xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
 
 
-# ------------------------------------------------------------------ TV shows and their episode guide
-# Kodi looks new episodes up in the show's episode guide (in the library). A show added from an XML tvshow.nfo without
-# <episodeguide> has none, so its new episodes are never found, and the scanner marks the folder as seen, so it does
-# not try again until the folder changes. Both TV scrapers (TMDb, TheTVDB) take a guide made of the show's ids.
-GUIDE_IDS = ('tmdb', 'tvdb', 'imdb')
-
-
-def tv_shows():
-    result = rpc('VideoLibrary.GetTVShows', {'properties': ['title', 'year', 'file', 'uniqueid', 'episodeguide']}) or {}
-    return result.get('tvshows', [])
-
-
-def guide_of(ids):
-    """An episode guide from ids ({'tmdb': '2316', 'imdb': 'tt0386676', ...}); '' when there is none of them."""
-    found = {key: str(ids[key]) for key in GUIDE_IDS if ids.get(key)}
-    return json.dumps(found) if found else ''
-
-
-def shows_without_guide():
-    """[(show, guide)] of the TV shows with no episode guide; guide is '' when the show has no usable id."""
-    return [(show, guide_of(show.get('uniqueid') or {})) for show in tv_shows() if not (show.get('episodeguide') or '').strip()]
-
-
+# ------------------------------------------------------------------ TV shows
 def show_in_folder(folder):
     key = norm(folder)
-    for show in tv_shows():
+    for show in (rpc('VideoLibrary.GetTVShows', {'properties': ['title', 'file']}) or {}).get('tvshows', []):
         if norm(show.get('file') or '') == key:
             return show
     return None
@@ -319,25 +314,6 @@ def mark_changed(folder):
     finally:
         handle.close()
     xbmcvfs.delete(marker)
-
-
-def set_guide(show_id, guide):
-    rpc('VideoLibrary.SetTVShowDetails', {'tvshowid': show_id, 'episodeguide': guide})
-
-
-def fix_guides(pairs):
-    """Give each show its guide and scan its folder for the missing episodes; the number of shows done."""
-    done = 0
-    for show, guide in pairs:
-        folder = as_folder(show.get('file') or '')
-        try:
-            set_guide(show['tvshowid'], guide)
-            mark_changed(folder)
-            rpc('VideoLibrary.Scan', {'directory': folder, 'showdialogs': True})
-            done += 1
-        except (RpcError, OSError) as exc:
-            log('episode guide of {0} not set: {1}'.format(show.get('title'), exc))
-    return done
 
 
 def folder_of(path):

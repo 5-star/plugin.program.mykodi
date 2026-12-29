@@ -3,7 +3,7 @@
 
 - a title of the site that Kodi does not have. When Kodi has another one with that name and year, one of the two is wrong:
   the length of the file tells which;
-- a title of Kodi that the site does not have;
+- a title of Kodi that the site does not have. A TV show that IMDb does not have can be there as movies, one for each episode;
 - a file whose length is far from the one of the movie Kodi took it for (another movie with the same name and year, another
   cut, or a file that is not complete).
 
@@ -102,25 +102,30 @@ def _names(item, tv):
 
 def _twin(title, known, runtime, there):
     """The title of Kodi with the name and year of that one of the site: the same words first, then the closest length.
-    One that the site has too, in its own right, only counts with the same words: "Destricted" is not "Restricted"."""
+    One that the site has too, in its own right, or whose folder and file agree with what Kodi took it for, only counts with
+    the same words: "Destricted" is not "Restricted"."""
     words, found = rematch._words(title['title']), []
     for item, names in known:
         near = [other for other, year in names if other and (not year or not title['year'] or abs(year - title['year']) <= 1)]
         if any(rematch._same_title(other, words) for other in near):
             exact = any(sorted(other) == sorted(words) for other in near)
-            if not exact and _imdb(item) in there:
+            if not exact and _imdb(item) and (_imdb(item) in there or runtime and not rematch.doubt(item)):
                 continue
             found.append((not exact, _off(_minutes(item), title['runtime']) if runtime and title['runtime'] else 0, len(found), item))
     return min(found)[3] if found else None
 
 
 def compare(site, movies, shows):
-    """[{'what', 'kind': movies or shows, 'title': of the site, 'movie': of Kodi, 'key': to ignore it}]"""
+    """[{'what', 'kind': movies or shows, 'title': of the site, 'movie': of Kodi, 'key': to ignore it,
+    'marked': the user said it is right}]"""
     rows, paired = [], set()
     right = load_json(rematch.RIGHT, {})
+    ignored = set(load_json(IGNORED, []))
     by_id = {title['id']: title for title in site['movies']}
     for kind, items in (('movies', movies), ('shows', shows)):
         ids = set(_imdb(item) for item in items)
+        if kind == 'movies':
+            ids.update(imdb for show in shows for imdb in show.get('as_movies') or ())
         there = set(title['id'] for title in site[kind])
         known = [(item, _names(item, kind == 'shows')) for item in items]
         for title in site[kind]:
@@ -135,18 +140,18 @@ def compare(site, movies, shows):
                     paired.add(twin['file'])
             rows.append({'what': what, 'kind': kind, 'title': title, 'movie': twin, 'key': 'site:' + title['id']})
         for item in items:
+            if any(imdb in by_id for imdb in item.get('as_movies') or ()):  # its episodes are there
+                continue
             # the catalogue of the site does not have everything: one the user said is right is no longer a doubt
-            if _imdb(item) not in there and item['file'] not in paired and right.get(item['file']) != rematch._id(item):
+            if _imdb(item) not in there and item['file'] not in paired:
                 rows.append({'what': 'unsent', 'kind': kind, 'title': None, 'movie': item, 'key': 'kodi:' + (_imdb(item) or item['file'])})
     for movie in movies:
         title, minutes = by_id.get(_imdb(movie)), _minutes(movie)
-        if title and title['runtime'] and minutes and movie['file'] not in paired and _far(minutes, title['runtime']) \
-                and right.get(movie['file']) != rematch._id(movie):
+        if title and title['runtime'] and minutes and movie['file'] not in paired and _far(minutes, title['runtime']):
             rows.append({'what': 'time', 'kind': 'movies', 'title': None, 'movie': movie,
                          'key': 'time:{0}|{1}'.format(movie['file'], title['id'])})
-    ignored = set(load_json(IGNORED, []))
-    rows = [row for row in rows if row['key'] not in ignored]
     for row in rows:
+        row['marked'] = row['key'] in ignored or (not row['title'] and right.get(row['movie']['file']) == rematch._id(row['movie']))
         row['known'] = by_id.get(_imdb(row['movie'] or {})) if row['kind'] == 'movies' else None  # what the site says of Kodi's
         row['minutes'] = _minutes(row['movie'] or {})
     rows.sort(key=lambda row: (ORDER.index(row['what']), _heading(row).casefold()))
@@ -167,9 +172,16 @@ def check():
     except RpcError as exc:
         xbmcgui.Dialog().ok(NAME, L(30132).format(exc))
         return None
+    try:
+        for show in shows:
+            if not _imdb(show):
+                episodes = (rpc('VideoLibrary.GetEpisodes', {'tvshowid': show['tvshowid'], 'properties': ['uniqueid']}) or {}).get('episodes', [])
+                show['as_movies'] = [_imdb(episode) for episode in episodes if _imdb(episode)]
+    except RpcError as exc:
+        log('differences: episodes not read: {0}'.format(exc))
     movies = [movie for movie in movies if movie.get('file') and not movie['file'].startswith('plugin://')]
     rows = compare(site, movies, [show for show in shows if show.get('file')])
-    log('differences: {0}'.format(', '.join('{0} {1}'.format(sum(row['what'] == what for row in rows), what) for what in ORDER)))
+    log('differences: {0}'.format(', '.join('{0} {1}'.format(sum(row['what'] == what and not row['marked'] for row in rows), what) for what in ORDER)))
     return rows
 
 
@@ -189,7 +201,7 @@ def _about(title, ident, who, minutes):
 def _lines(row):
     colour, text = KINDS[row['what']]
     movie, title = row['movie'], row['title'] or row['known']
-    first = '{0}  [COLOR {1}]{2}[/COLOR]'.format(_heading(row), colour, L(text))
+    first = '{0}  [COLOR {1}]{2}[/COLOR]'.format(rematch.marked_name(_heading(row), row['marked']), colour, L(text))
     if row['minutes']:
         first += '  [COLOR grey]{0}[/COLOR]'.format(L(30244).format(row['minutes']))
     kodi = site = '[COLOR grey]{0}[/COLOR]'.format(L(30245))
@@ -204,6 +216,14 @@ def _lines(row):
 
 def _ignore(row):
     save_json(IGNORED, sorted(set(load_json(IGNORED, [])) | {row['key']}))
+    row['marked'] = True
+
+
+def _unmark(row):
+    save_json(IGNORED, sorted(set(load_json(IGNORED, [])) - {row['key']}))
+    if not row['title']:
+        rematch.unmark(row['movie'])
+    row['marked'] = False
 
 
 def _drop(rows):
@@ -307,7 +327,10 @@ def _solve(row):
     actions += [(('info', imdb), L(30208).format(side, rematch._title(item))) for side, item, imdb in films if item and imdb]
     if film:
         actions.append(('play', L(30171)))
-    actions.append(('ignore', L(30259 if title else 30195)))  # a title of the site: it stays there without being in Kodi
+    if row['marked']:
+        actions.append(('unmark', L(30260)))
+    else:
+        actions.append(('ignore', L(30259 if title else 30195)))  # a title of the site: it stays there without being in Kodi
     if film and xbmc.getCondVisibility('System.AddonIsEnabled({0})'.format(rematch.CLEAN_REMOVE)):
         actions.append(('remove', L(30210)))
     pick = xbmcgui.Dialog().contextmenu([label for _action, label in actions])
@@ -331,7 +354,10 @@ def _solve(row):
         return [] if play(movie['file']) else None
     if action == 'ignore':
         _ignore(row)
-        return [row]
+        return []
+    if action == 'unmark':
+        _unmark(row)
+        return []
     if action == 'remove':
         return [row] if rematch._clean_remove(film) else []
     if action:
@@ -341,26 +367,28 @@ def _solve(row):
 
 def differences():
     """The list; the window comes back after each action."""
-    rows, position = check(), 0
+    rows, position, everything = check(), 0, False  # everything: the marked ones are in the list too, at the end
     when = time.strftime('%Y-%m-%d %H:%M')
     while rows is not None:
         lines = [('check', ('[B]{0}[/B]'.format(L(30024)), L(30237).format(when), ''))]
-        extra = [row for row in rows if row['title']]
+        shown, marked = [row for row in rows if not row['marked']], [row for row in rows if row['marked']]
+        extra = [row for row in shown if row['title']]
         if extra:
             lines.append(('drop', ('[B]{0}[/B]'.format(L(30246)), L(30251).format(len(extra)), '')))
-        ignored = load_json(IGNORED, [])
-        if ignored:
-            lines.append(('unignore', (L(30252).format(len(ignored)), '', '')))
-        if not rows:
+        if marked:
+            lines.append(('marked', (L(30261) if everything else L(30252).format(len(marked)), '', '')))
+        if not shown:
             lines.append(('none', ('[COLOR grey]{0}[/COLOR]'.format(L(30253)), '', '')))
-        lines += [(row, _lines(row)) for row in rows]
-        choice = choose('{0} ({1})'.format(L(30234), len(rows)), [line for _what, line in lines], min(position, len(lines) - 1), lines=4)
+        lines += [(row, _lines(row)) for row in shown + (marked if everything else [])]
+        choice = choose('{0} ({1})'.format(L(30234), len(shown)), [line for _what, line in lines], min(position, len(lines) - 1), lines=4)
         if choice < 0:
             return
         position, what = choice, lines[choice][0]
-        if what in ('check', 'unignore'):
-            if what == 'unignore':
-                save_json(IGNORED, [])
+        if what == 'marked':  # shown or not: the marks stay
+            everything = not everything
+            continue
+        if what == 'check':
+            everything = False
             again = check()
             if again is not None:
                 rows, when = again, time.strftime('%Y-%m-%d %H:%M')

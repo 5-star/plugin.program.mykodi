@@ -68,7 +68,6 @@ def library_menu():
     add(L(30021), 'duplicates', folder=False, icon='DefaultMovies.png')
     add(L(30192), 'wrong', folder=False, icon='DefaultMovies.png')
     add(L(30234), 'differences', folder=False, icon='DefaultMovies.png')
-    add(L(30182), 'guides', folder=False, icon='DefaultTVShows.png')
     add(L(30022), 'scan', folder=False, icon='DefaultAddonsUpdates.png')
     add(L(30023), 'clean', folder=False, icon='DefaultAddonService.png')
     end()
@@ -95,7 +94,6 @@ ROUTES = {
     'duplicates': browse.duplicates,
     'wrong': rematch.wrong_movies,
     'differences': differences.differences,
-    'guides': browse.guides,
     'test_tmdb': identify.test_tmdb,
     'test_tvdb': identify.test_tvdb,
     'scan': lambda: library.scan(PARAMS.get('directory')),

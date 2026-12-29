@@ -408,31 +408,20 @@ def write(item, source, ident, kind):
         return False
     log('identify: {0} -> {1}'.format(nfo, link))
     if kind == 'tv':
-        _existing_show(folder, source, ident)
+        _existing_show(folder)
         if not item.get('show') and not EPISODE.search(basename(item['path'])):
             dialog.ok(NAME, L(30169))
     library.scan(folder)
     return True
 
 
-def _existing_show(folder, source, ident):
-    """A show already in the library does not read a new tvshow.nfo: refresh it when it was another show, and give it
-    the episode guide of the id, which is what finds its new episodes."""
+def _existing_show(folder):
+    """A show already in the library does not read a new tvshow.nfo: Kodi gets it again from there."""
     try:
         show = library.show_in_folder(folder)
         if not show:
             return
-        ids = show.get('uniqueid') or {}
-        if source not in library.GUIDE_IDS:  # a TheTVDB name link: the refresh reads it from the .nfo
-            rpc('VideoLibrary.RefreshTVShow', {'tvshowid': show['tvshowid'], 'ignorenfo': False})
-            guide = ''
-        elif str(ids.get(source) or '') != ident:  # it was taken for another show
-            rpc('VideoLibrary.RefreshTVShow', {'tvshowid': show['tvshowid'], 'ignorenfo': False})
-            guide = library.guide_of({source: ident})
-        else:  # the same show: all its ids, so either TV scraper finds it
-            guide = library.guide_of(ids)
-        if guide:
-            library.set_guide(show['tvshowid'], guide)
+        rpc('VideoLibrary.RefreshTVShow', {'tvshowid': show['tvshowid'], 'ignorenfo': False})
         library.mark_changed(folder)
     except (RpcError, OSError) as exc:
         log('identify: show in {0} not updated: {1}'.format(folder, exc))
